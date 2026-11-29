@@ -11,7 +11,7 @@ const novelSchema = z.object({
   title: z.string().trim().min(1, "Vui lòng nhập tiêu đề truyện.").max(120, "Tiêu đề truyện tối đa 120 ký tự."),
   description: z.string().trim().min(1, "Vui lòng nhập phần giới thiệu truyện.").max(3000, "Giới thiệu tối đa 3.000 ký tự."),
   status: z.enum(["ongoing", "completed"]).default("ongoing"),
-  genreIds: z.array(z.coerce.number().int().positive()).min(1, "Vui lòng chọn ít nhất một thể loại.").max(10, "Chọn tối đa 10 thể loại."),
+  genreIds: z.array(z.coerce.number({error:"Thể loại không hợp lệ."}).int({error:"Thể loại không hợp lệ."}).positive({error:"Thể loại không hợp lệ."})).min(1, "Vui lòng chọn ít nhất một thể loại.").max(10, "Chọn tối đa 10 thể loại."),
 });
 
 const chapterSchema = z.object({
@@ -50,6 +50,7 @@ export async function saveNovelAction(_prevState, formData) {
       genreIds: formData.getAll("genre"),
     });
     if (!parsed.success) return { error: parsed.error.issues[0].message };
+    if (new Set(parsed.data.genreIds).size !== parsed.data.genreIds.length) return { error: "Thể loại không hợp lệ." };
     const cover = formData.get("cover");
     const coverFile = isUploadedFile(cover) ? cover : null;
     const novelId = optionalId(formData.get("novelId"));

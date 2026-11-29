@@ -219,3 +219,55 @@ build/scoped lint PASS thay cho full-src lint PASS. Vercel deployment verificati
 vẫn ngoài phạm vi/pending; không resume hoặc đánh đồng localhost với deployment.
 Old-cover deletion vẫn disabled theo proposal; smoke cleanup riêng đã dọn cả
 cover cũ của synthetic actors, không bật xóa tự động cho dữ liệu manual.
+
+## 8. Sửa lỗi thể loại từ manual testing — 29/11/2026
+
+Phần này cập nhật kết quả lượt đầu ở trên, trên base `e30fa87`. Không xử lý
+blocker lint Library; không thay UI, schema, quyền hoặc dữ liệu Production.
+
+**Nguyên nhân đã tái hiện bằng Chrome:** chọn `Synthetic staging` ở Writer tạo
+truyện gửi `genreIds[0]=-2504`; Next Zod `.positive()` trả nguyên thông báo
+`Too small: expected number to be >0`. Receipt ignored
+`backend/.local/browser-novel/genre-reproduction.json`; tài khoản tái hiện đã dọn.
+
+Schema vật lý dùng SMALLINT/identity nên chứa được số âm, nhưng điều đó không
+quy định nghiệp vụ Writer. `database/tests/staging-legacy-fixture.sql:1` xác định
+explicit negative IDs là synthetic, và dòng 9 chèn `-2504` bằng OVERRIDING SYSTEM
+VALUE. Writer Actions cũ và hợp đồng BE04.1 đều yêu cầu positive IDs. Vì vậy đây
+là fixture migration legacy, không phải lý do nới validation hay sửa ID database.
+
+**Bản sửa:**
+
+- `src/server/services/writer.js`: chỉ `listGenreOptions` lọc ID không phải số
+  nguyên an toàn/dương. `listGenres` public giữ nguyên, không sửa ID5/6 hoặc genre
+  legacy. `getMyNovel` vẫn giữ đầy đủ `genreIds`, không lọc liên kết của truyện.
+- `src/app/Writer/actions.js` và
+  `backend/src/modules/novels/novel-write-input.js`: lỗi kiểu/int/positive genre
+  dùng `Thể loại không hợp lệ.`; duplicate cũng bị từ chối với cùng thông báo.
+  Empty list giữ `Vui lòng chọn ít nhất một thể loại.`; không đổi giới hạn chọn.
+- `backend/src/modules/novels/writer-write.service.js`: khi cập nhật, sau ownership
+  và row lock, đọc liên kết trong cùng transaction; nếu còn genre ID <=0 thì trả
+  409 `LEGACY_GENRE_REVIEW`, không thay metadata hoặc thay thế liên kết. Thông báo:
+  `Truyện đang liên kết thể loại legacy không hợp lệ. Cần rà soát dữ liệu trước khi cập nhật; liên kết hiện tại được giữ nguyên.`
+  Guard ngăn cả request cố thay toàn bộ bằng ID dương. Không thêm quyền/RLS;
+  chỉ dùng SELECT novel_genres đã có. Việc xử lý dữ liệu legacy cần review riêng.
+
+**Kiểm thử bổ sung:** 15/15 tests Auth/BFF/Writer adapter/action và 10/10 tests
+Novel write Local trên role giới hạn PASS. Build Next và lint sáu file code/test
+thay đổi PASS. Browser smoke mở rộng kiểm negative ID, 0, positive hợp lệ 5/6,
+positive không tồn tại 32767, duplicate, empty; kiểm create options, và edit
+synthetic novel được gắn riêng genre legacy bằng admin fixture. UI gửi negative
+ID nhận lỗi Việt, direct API thay bằng positive nhận 409 và liên kết âm vẫn còn.
+Chỉ tháo liên kết fixture do test vừa gắn, không đụng novel legacy/manual có trước.
+
+File thay đổi trong lượt sửa: hai file backend nêu trên, Writer service/Actions,
+`tests/writer-service.test.mjs`, `tests/browser-novel-chapter-staging.mjs` và báo cáo
+này. Không stage/commit/push/merge. Các kết quả browser/cleanup và PID cuối của
+lượt sửa được ghi ở receipt ignored, không dùng PID cũ tại mục 6 để dừng process.
+
+Kết quả cuối lượt sửa: browser **12/12 PASS**, prefix `be047dc22acad85`,
+passed/cleanup=true; dọn 2 users/4 ảnh, hash cả 21 bảng khớp baseline và giữ genre
+5/6 cùng dữ liệu manual. Next PID10844 tại http://localhost:3000; Express PID35572
+tại http://localhost:4000. Website, health và ready cuối lượt đều200, receipt
+`backend/.local/browser-novel/genre-fix-health.json`. Hai server được giữ chạy.
+Lỗi manual testing này đã xử lý; blocker lint Library tổng thể vẫn giữ nguyên.

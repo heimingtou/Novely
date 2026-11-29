@@ -31,7 +31,9 @@ function novelForm({ title, description, genreIds, status, coverFile }) {
   return body;
 }
 
-export async function listGenreOptions() { return listGenres(); }
+export async function listGenreOptions() {
+  return (await listGenres()).filter(g => Number.isSafeInteger(g.genre_id) && g.genre_id > 0);
+}
 export async function listMyNovels(_user) { return authUserRequest("/writer/novels"); }
 export async function getMyNovel(_user, novelId) { return authUserRequest(novelPath(novelId)); }
 export async function getMyChapter(_user, novelId, chapterId) { return authUserRequest(chapterPath(novelId, chapterId)); }

@@ -68,6 +68,7 @@ async function register(page, suffix) {
 }
 async function createNovel(page, title) {
   await page.goto(base + '/Writer/new');
+  await expect(page.getByLabel('Synthetic staging', { exact: true })).toHaveCount(0);
   await page.getByPlaceholder('Nhập tiêu đề truyện').fill(title);
   await page.getByLabel(genres[0].name, { exact: true }).check();
   await page.locator('#novel-cover').setInputFiles(file);
@@ -117,6 +118,22 @@ try {
   assert.match(detail.coverImage, new RegExp('^https://' + stagingRef + '\\.supabase\\.co/storage/v1/object/public/covers/' + ownerId + '/'));
   const slug = detail.slug;
   pass('browser metadata/status, genre replacement and real Staging cover replacement persist');
+  for (const ids of [[-2504],[0],[32767],[5,5],[]]) {
+    const form = new FormData(); form.set('title',title);form.set('description','Synthetic genre validation');
+    for(const id of ids)form.append('genre',String(id));
+    const r=await fetch(api+'/writer/novels/'+novel,{method:'PUT',headers:{Origin:base,Cookie:'novely_session='+encodeURIComponent(await token(writerContext))},body:form});
+    assert.equal(r.status,400);assert.equal((await r.json()).error.message,ids.length?'Thể loại không hợp lệ.':'Vui lòng chọn ít nhất một thể loại.');
+  }
+  await admin.query('INSERT INTO public.novel_genres(novel_id,genre_id) VALUES($1,-2504)',[novel]);
+  await page.goto(base+'/Writer/novels/'+novel);await page.getByRole('tab',{name:'Chi tiết truyện',exact:true}).click();
+  await page.getByRole('button',{name:'Lưu thay đổi',exact:true}).click();
+  await expect(page.locator('form [role=alert]')).toHaveText('Thể loại không hợp lệ.');
+  const replace=new FormData();replace.set('title',title);replace.set('description','Synthetic replacement');replace.append('genre',String(genres[1].genre_id));
+  const blocked=await fetch(api+'/writer/novels/'+novel,{method:'PUT',headers:{Origin:base,Cookie:'novely_session='+encodeURIComponent(await token(writerContext))},body:replace});
+  assert.equal(blocked.status,409);assert.equal((await blocked.json()).error.code,'LEGACY_GENRE_REVIEW');
+  assert.equal((await admin.query('SELECT count(*)::int n FROM public.novel_genres WHERE novel_id=$1 AND genre_id=-2504',[novel])).rows[0].n,1);
+  await admin.query('DELETE FROM public.novel_genres WHERE novel_id=$1 AND genre_id=-2504',[novel]);
+  pass('genre negative/zero/nonexistent/duplicate/empty rejected in Vietnamese; legacy edit preserves associations');
 
   await page.goto(base + '/Writer/new?novelId=' + novel);
   await saveChapter(page, prefix + ' Draft chapter', 'Draft private UTF-8 tiếng Việt.', 'draft');

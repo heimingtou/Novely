@@ -83,7 +83,7 @@ test("network ambiguity never replays; bad Origin stops HTTP; ownership error pr
  reset(()=>response({code:"FORBIDDEN",message:"Synthetic ownership denial"},403));await assert.rejects(writer.deleteNovel(actor,91),e=>e.status===403&&e.code==="FORBIDDEN");assert.equal(state.calls.length,1);
 });
 test("all public paths and genre options omit session and preserve raw DTO/query encoding",async()=>{
- const dto={synthetic:true};reset(()=>response(dto,200,{total:1}));
+ const dto={synthetic:true};reset(()=>response([{genre_id:-2504},{genre_id:0},{genre_id:5}],200,{total:1}));
  await genres.listGenres();await writer.listGenreOptions();
  // List endpoint must return an array, unlike individual DTOs.
  globalThis.fetch=async(url,options)=>{state.calls.push({url,options});return response(new URL(url).pathname==="/api/v1/novels"?[]:dto,200,{total:0});};
@@ -93,6 +93,15 @@ test("all public paths and genre options omit session and preserve raw DTO/query
  assert.deepEqual(state.calls.map(c=>new URL(c.url).pathname),["/api/v1/genres","/api/v1/genres","/api/v1/novels","/api/v1/novels/synthetic","/api/v1/novels/synthetic/chapters","/api/v1/novels/synthetic/chapters/1","/api/v1/catalog/home","/api/v1/catalog/novels/synthetic"]);
  assert.equal(new URL(state.calls[2].url).searchParams.get("q"),"a & b");
  for(const c of state.calls){assert.equal(c.options.headers.Cookie,undefined);assert.equal(c.options.cache,"no-store");}
+});
+test("Writer options filter only invalid IDs; action genre errors are Vietnamese",async()=>{
+ reset(()=>response([{genre_id:-2504},{genre_id:0},{genre_id:5}]));
+ assert.equal((await genres.listGenres()).length,3);
+ assert.deepEqual(await writer.listGenreOptions(),[{genre_id:5}]);
+ for(const ids of [[-2504],[0],[5,5],[]]){
+  const form=new FormData();form.set('title','Synthetic');form.set('description','Synthetic');for(const id of ids)form.append('genre',String(id));
+  assert.equal((await actions.saveNovelAction(null,form)).error,ids.length?'Thể loại không hợp lệ.':'Vui lòng chọn ít nhất một thể loại.');
+ }
 });
 test("inclusive ranges preserve exact total, nonaligned pages and limit 100",async()=>{
  const all=Array.from({length:250},(_,i)=>({novel_id:i+1}));

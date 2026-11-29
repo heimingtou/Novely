@@ -68,6 +68,10 @@ export function createWriterWriteService({getClient=getPrisma,coverStorage=unava
       if(image && (typeof uploaded!=="string"||!uploaded))throw new ApiError(502,"UPLOAD_FAILED","Không tải được ảnh lên, vui lòng thử lại.");
       return run(actor,async(tx,fresh)=>{
         const old=id===null?null:await repository.lockNovel(tx,fresh,id);
+        if(old){
+          const legacy=await tx.$queryRaw`SELECT genre_id FROM public.novel_genres WHERE novel_id=${id} AND genre_id<=0`;
+          if(legacy.length)throw new ApiError(409,"LEGACY_GENRE_REVIEW","Truyện đang liên kết thể loại legacy không hợp lệ. Cần rà soát dữ liệu trước khi cập nhật; liên kết hiện tại được giữ nguyên.");
+        }
         await repository.checkGenres(tx,input.genreIds);
         const slug=old?.title===input.title
           ? (await tx.$queryRaw`SELECT slug FROM public.novels WHERE novel_id=${id}`)[0].slug
