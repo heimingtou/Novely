@@ -1,6 +1,6 @@
-# Novely Backend — Foundation và BE03.2 Authentication
+# Novely Backend — Foundation, Authentication và User/Profile Read
 
-Express 5 chạy độc lập với Frontend Next.js ở thư mục gốc, theo kiến trúc Layered Modular Monolith. Foundation cung cấp Prisma, readiness, transaction và cấu hình Supabase chỉ đọc. BE03.2 bổ sung bốn API Authentication trên Local; Frontend chưa chuyển sang Express, User API và upload chưa triển khai.
+Express 5 chạy độc lập với Frontend Next.js ở thư mục gốc, theo kiến trúc Layered Modular Monolith. Foundation cung cấp Prisma, readiness, transaction và cấu hình Supabase chỉ đọc. BE03.2 bổ sung bốn API Authentication trên Local; BE03.3 bổ sung User/Profile Read. Frontend chưa chuyển sang Express; User write và upload chưa triển khai.
 
 ## Yêu cầu và chạy local
 
@@ -95,6 +95,22 @@ Không reset database hoặc chạy migration. Báo cáo: [BE03.2](../docs/be03-
 72 byte có thể cùng khớp. Chưa thay validation/hash; cần quyết định tương thích riêng trước khi đổi.
 Production Foundation vẫn chỉ đọc genres, chưa được cấp quyền Auth hoặc bật write mode.
 Không dùng bốn API này trên production trước review quyền/RLS và cutover riêng.
+
+### User/Profile Read (BE03.3, Local)
+
+- `GET /api/v1/users/:idOrUsername`: `{data:PublicUserLegacy}`, luôn công khai kể cả có cookie owner.
+- `GET /api/v1/users/:idOrUsername/profile`: `{data:ProfilePage}`, chỉ owner nhận trường riêng và truyện nháp.
+
+ID toàn số được ưu tiên hơn username; `me` là username bình thường, không phải alias session.
+Không có user trả 404; ID số 0/vượt giới hạn integer trả 400. Cookie tùy chọn dùng Auth BE03.2
+để verify JWT và đọc lại user DB; viewerId từ client không có tác dụng. Response no-store,
+không chọn passwordHash. Birthday là YYYY-MM-DD, timestamp serialize ISO UTC.
+Giữ giới hạn source: 20 reviews mới nhất rồi lọc published, 50 followingUsers mới nhất;
+chưa phân trang danh sách truyện. Không có API ghi hoặc follow-toggle trong BE03.3.
+
+Kiểm thử riêng: `npm.cmd run test:user-read --prefix backend`, dùng cùng guard/credential
+Local như bộ Auth; fixture synthetic được dọn sau test. Không chạy bằng env Supabase.
+[Báo cáo BE03.3](../docs/be03-3-user-profile-read-acceptance.md) ghi đầy đủ kết quả và giới hạn.
 
 ### Health
 

@@ -10,6 +10,7 @@
   },
   "scripts": {
     "test:auth": "node --test --test-concurrency=1 auth-tests/*.test.js",
+    "test:user-read": "node --test --test-concurrency=1 user-tests/*.test.js",
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
     "test": "node --test tests/*.test.js",

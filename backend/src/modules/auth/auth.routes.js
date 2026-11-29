@@ -4,14 +4,7 @@ import { createAuthRepository } from "./auth.repository.js";
 import { createAuthService } from "./auth.service.js";
 import { createSessionTokens, SESSION_COOKIE } from "./token.js";
 import { loginSchema, registerSchema, parseInput } from "./validation.js";
-
-function sessionCookie(request) {
-  const values = (request.headers.cookie ?? "").split(";").map((part) => part.trim())
-    .filter((part) => part.split("=", 1)[0] === SESSION_COOKIE);
-  if (values.length !== 1) return undefined;
-  try { return decodeURIComponent(values[0].slice(SESSION_COOKIE.length + 1)); }
-  catch { return undefined; }
-}
+import { sessionCookie } from "./session.js";
 
 export function createAuthRouter({ getClient, config = {} } = {}) {
   const router = Router();
