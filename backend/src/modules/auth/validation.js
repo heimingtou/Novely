@@ -12,8 +12,9 @@ export const registerSchema = z.object({
     .max(50, "Tên đăng nhập tối đa 50 ký tự.")
     .regex(/^[a-zA-Z0-9_.]+$/, "Tên đăng nhập chỉ gồm chữ không dấu, số, dấu chấm và gạch dưới."),
   email: z.string().trim().toLowerCase().max(255).email("Địa chỉ email không hợp lệ."),
-  // Deliberately retain 6–200 characters, including legacy bcrypt truncation.
-  password: z.string().min(6, "Mật khẩu cần ít nhất 6 ký tự.").max(200, "Mật khẩu quá dài."),
+  // New registrations only; login deliberately retains legacy 1–200 compatibility.
+  password: z.string().min(6, "Mật khẩu cần ít nhất 6 ký tự.").max(200, "Mật khẩu quá dài.")
+    .refine(value => Buffer.byteLength(value, "utf8") <= 72, "Mật khẩu tối đa 72 byte UTF-8."),
   confirmPassword: z.string(),
   agreeTerms: z.literal(true, { message: "Vui lòng đồng ý với điều khoản sử dụng của Novely!" }),
 }).refine((data) => data.password === data.confirmPassword, {

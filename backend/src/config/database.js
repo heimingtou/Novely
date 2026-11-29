@@ -76,6 +76,7 @@ export function parseDatabaseConfig(environment = process.env, { readCa = (path)
       connectionString: url.toString(),
       ssl,
       max: 5,
+      ...(profile === "supabase-auth-staging" ? { min: 1 } : {}),
       connectionTimeoutMillis: 5_000,
       idleTimeoutMillis: 10_000,
       statement_timeout: 15_000,

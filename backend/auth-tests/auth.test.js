@@ -289,10 +289,11 @@ test("BE03.2 HTTP Authentication against approved Local transition database", { 
       assert.equal(result.status, 500);
       assert.equal(await prisma.user.count({ where: { username: prefix + "nosecret" } }), 0);
     });
-    await t.test("long passwords remain accepted and compatible with existing bcrypt behavior", async () => {
+    await t.test("new long registration rejected, existing long password still logs in", async () => {
       const password = "á".repeat(36) + "A";
       const result = await request("/register", { body: registration("long", { password, confirmPassword: password }) });
-      assert.equal(result.status, 201);
+      assert.equal(result.status, 400);
+      await prisma.user.create({data:{username:prefix+"long",email:prefix+"long@example.invalid",passwordHash:await nextPasswords.hashPassword(password)}});
       const login = await request("/login", { body: { identifier: prefix + "long", password: "á".repeat(36) + "B" } });
       assert.equal(login.status, 200);
     });
