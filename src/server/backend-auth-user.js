@@ -4,7 +4,7 @@ import { ApiError } from "@/server/http";
 import { SESSION_COOKIE } from "@/server/auth/token";
 
 // Server-only BFF transport. No retries: mutations may already have committed.
-export async function authUserRequest(path, { method = "GET", body, session = true, mirrorCookie = false } = {}) {
+export async function authUserRequest(path, { method = "GET", body, session = true, mirrorCookie = false, withMeta = false } = {}) {
   const base = process.env.NOVELY_BACKEND_URL;
   if (!["http://127.0.0.1:4000", "http://localhost:4000"].includes(base)
     || process.env.NEXT_PUBLIC_SUPABASE_URL !== "https://bcttdqldlvqtmepxhxwz.supabase.co"
@@ -46,5 +46,5 @@ export async function authUserRequest(path, { method = "GET", body, session = tr
     if (attrs.has("expires")) options.expires = new Date(attrs.get("expires"));
     (await cookies()).set(SESSION_COOKIE, decodeURIComponent(pair.slice(SESSION_COOKIE.length + 1)), options);
   }
-  return envelope.data;
+  return withMeta ? envelope : envelope.data;
 }

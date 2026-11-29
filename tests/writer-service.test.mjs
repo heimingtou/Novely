@@ -1,150 +1,125 @@
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { setWriterTestClient } from "./helpers/writer-server-mocks.mjs";
 
-// Import the actual Next service. Substitute only its server boundary/IO; do not
-// rewrite service source or load Supabase configuration. Hooks live in this test
-// process and are removed immediately after linking the service.
-const substitutions = new Map([
-  ["server-only", "data:text/javascript,export%20%7B%7D"],
-  ["@/lib/supabase/admin", new URL("./helpers/writer-server-mocks.mjs", import.meta.url).href],
-  ["@/server/storage", new URL("./helpers/writer-server-mocks.mjs", import.meta.url).href],
-  ["@/server/http", new URL("../src/server/http.js", import.meta.url).href],
-  ["@/server/presenters", new URL("../src/server/presenters.js", import.meta.url).href],
-  ["@/server/retry-deadlock.mjs", new URL("../src/server/retry-deadlock.mjs", import.meta.url).href],
-]);
+// Actual adapters + transport; only Next request IO and network are substituted.
+// Legacy PostgREST statement-retry tests move to HTTP-boundary assertions here:
+// transaction/trigger/deadlock tests remain in the already accepted backend suite.
+const state = { calls: [], cookie: "synthetic-session", origin: "http://localhost:3000", revalidated: [] };
+globalThis.__novelAdapter = state;
+const moduleURL = source => "data:text/javascript," + encodeURIComponent(source);
 const hooks = registerHooks({ resolve(specifier, context, next) {
-  return substitutions.has(specifier) ? { url: substitutions.get(specifier), shortCircuit: true } : next(specifier, context);
-} });
-let saveChapter, deleteChapter;
-try { ({ saveChapter, deleteChapter } = await import("../src/server/services/writer.js")); }
-finally { hooks.deregister(); }
-
-const author = { id: 7, role: "author" };
-const input = { title: "Synthetic title", content: "Synthetic test content", publish: false };
-
-function database(context, failures = {}) {
-  context.mock.method(console, "error", () => {});
-  const requests = [];
-  const queues = Object.fromEntries(Object.entries(failures).map(([key, values]) => [key, [...values]]));
-  setWriterTestClient({ from(table) {
-    const request = { table, operation: "select", filters: [], payload: null, columns: "" };
-    let promise;
-    const query = {
-      select(columns) { request.columns = columns; return query; },
-      insert(payload) { request.operation = "insert"; request.payload = payload; return query; },
-      upsert(payload) { request.operation = "upsert"; request.payload = payload; return query; },
-      update(payload) { request.operation = "update"; request.payload = payload; return query; },
-      delete() { request.operation = "delete"; return query; },
-      eq(column, value) { request.filters.push([column, value]); return query; },
-      in(column, values) { request.filters.push([column, values]); return query; },
-      order() { return query; }, limit() { return query; },
-      single() { return query; }, maybeSingle() { return query; },
-      then(resolve, reject) {
-        promise ??= Promise.resolve().then(() => {
-          requests.push(structuredClone(request));
-          const code = queues[`${table}.${request.operation}`]?.shift();
-          if (code) return { data: null, error: { code, message: "Synthetic statement failure" } };
-          let data = null;
-          if (table === "novels" && request.operation === "select") data = { novel_id: 91, author_id: author.id };
-          if (table === "chapters" && request.operation === "select") {
-            data = request.columns === "published_at" ? [] : request.columns === "chapter_number"
-              ? { chapter_number: 2 }
-              : { chapter_id: 901, chapter_number: 3, status: "draft", published_at: null };
-          }
-          if (table === "chapters" && request.operation === "insert") data = { chapter_id: 901 };
-          return { data, error: null };
-        });
-        return promise.then(resolve, reject);
-      },
-    };
-    return query;
-  } });
-  const writes = (table, operation) => requests.filter((request) => request.table === table && request.operation === operation);
-  return { requests, writes };
+  let url;
+  if (specifier === "server-only") url = moduleURL("export {};");
+  else if (specifier === "next/headers") url = moduleURL("export const cookies=async()=>({get:()=>({value:globalThis.__novelAdapter.cookie})});export const headers=async()=>new Headers({origin:globalThis.__novelAdapter.origin});");
+  else if (specifier === "next/cache") url = moduleURL("export const revalidatePath=(...v)=>globalThis.__novelAdapter.revalidated.push(v);");
+  else if (specifier === "@/server/auth/dal") url = moduleURL("export const assertUser=async()=>({id:7,role:'reader'});");
+  else if (specifier === "@/server/storage") url = moduleURL("export const isUploadedFile=v=>v instanceof File&&v.size>0;");
+  else if (specifier.startsWith("@/")) url = new URL("../src/" + specifier.slice(2) + ".js", import.meta.url).href;
+  else if (specifier.startsWith("./") && context.parentURL?.includes("/src/server/services/")) url = new URL(specifier + ".js", context.parentURL).href;
+  return url ? {url,shortCircuit:true} : next(specifier,context);
+}});
+let writer,novels,chapters,genres,catalog,actions;
+try {
+ [writer,novels,chapters,genres,catalog,actions]=await Promise.all([
+  import("../src/server/services/writer.js"),import("../src/server/services/novels.js"),
+  import("../src/server/services/chapters.js"),import("../src/server/services/genres.js"),
+  import("../src/server/services/catalog.js"),import("../src/app/Writer/actions.js"),
+ ]);
+} finally { hooks.deregister(); }
+const oldFetch=globalThis.fetch,savedEnv={...process.env};
+process.env.NOVELY_BACKEND_URL="http://127.0.0.1:4000";
+process.env.NEXT_PUBLIC_SUPABASE_URL="https://bcttdqldlvqtmepxhxwz.supabase.co";
+process.env.CORS_ORIGINS="http://localhost:3000";
+const actor={id:999,role:"admin"}; // Must never reach the backend.
+const chapter={title:"Synthetic",content:"Synthetic content",publish:false};
+const metadata={title:"Synthetic",description:"Synthetic description",genreIds:[5,6],coverFile:new File(["synthetic"],"cover.png",{type:"image/png"}),actorId:999,role:"admin",coverUrl:"https://attacker.invalid/cover"};
+function response(data,status=200,meta){return new Response(JSON.stringify(status<400?{data,...(meta?{meta}:{})}:{error:data}),{status});}
+function reset(reply=()=>response({novelId:91,chapterId:901,ok:true})){
+ state.calls=[];state.origin="http://localhost:3000";state.revalidated=[];
+ globalThis.fetch=async(url,options)=>{state.calls.push({url,options});return reply(url,options);};
 }
-
-test("creating a chapter retries only its content INSERT, never its metadata workflow", async (context) => {
-  const { writes } = database(context, { "chapter_contents.insert": ["40P01", "40P01"] });
-  assert.equal(await saveChapter(author, 91, null, input), 901);
-  assert.equal(writes("chapters", "insert").length, 1);
-  assert.equal(writes("chapter_contents", "insert").length, 3);
-  assert.ok(writes("chapter_contents", "insert").every((request) => request.payload.chapter_id === 901));
-  assert.equal(writes("chapters", "delete").length, 0);
-  assert.equal(writes("novels", "update").length, 1);
+test.after(()=>{globalThis.fetch=oldFetch;process.env=savedEnv;delete globalThis.__novelAdapter;});
+test("Writer exact endpoints/methods, real session, Origin, no-store and legacy returns",async()=>{
+ reset();const dto={id:91,title:"Synthetic"};let reads=0;
+ globalThis.fetch=async(url,options)=>{state.calls.push({url,options});return response(options.method==="GET"?(reads++===0?[dto]:dto):{novelId:91,chapterId:901,ok:true});};
+ assert.deepEqual(await writer.listMyNovels(actor),[dto]);assert.deepEqual(await writer.getMyNovel(actor,91),dto);
+ assert.deepEqual(await writer.getMyChapter(actor,91,901),dto);assert.deepEqual(await writer.getNovelStatistics(actor,91),dto);
+ assert.equal(await writer.createNovel(actor,metadata),91);assert.equal(await writer.updateNovel(actor,91,metadata),undefined);
+ assert.equal(await writer.saveChapter(actor,91,null,chapter),901);assert.equal(await writer.saveChapter(actor,91,901,{...chapter,publish:true}),901);
+ assert.equal(await writer.deleteChapter(actor,91,901),undefined);assert.equal(await writer.deleteNovel(actor,91),undefined);
+ assert.deepEqual(state.calls.map(c=>[new URL(c.url).pathname,c.options.method]),[
+ ["/api/v1/writer/novels","GET"],["/api/v1/writer/novels/91","GET"],["/api/v1/writer/novels/91/chapters/901","GET"],["/api/v1/writer/novels/91/statistics","GET"],
+ ["/api/v1/writer/novels","POST"],["/api/v1/writer/novels/91","PUT"],["/api/v1/writer/novels/91/chapters","POST"],["/api/v1/writer/novels/91/chapters/901","PUT"],["/api/v1/writer/novels/91/chapters/901","DELETE"],["/api/v1/writer/novels/91","DELETE"]]);
+ for(const {options} of state.calls){assert.equal(options.headers.Cookie,"novely_session=synthetic-session");assert.equal(options.cache,"no-store");if(options.method!=="GET")assert.equal(options.headers.Origin,state.origin);}
 });
-
-test("an aborted metadata INSERT retries that statement with the same chapter number", async (context) => {
-  const { writes } = database(context, { "chapters.insert": ["40P01", "40P01"] });
-  assert.equal(await saveChapter(author, 91, null, input), 901);
-  assert.equal(writes("chapters", "insert").length, 3);
-  assert.ok(writes("chapters", "insert").every((request) => request.payload.chapter_number === 3));
-  assert.equal(writes("chapter_contents", "insert").length, 1);
+test("multipart and JSON whitelist excludes fake actor, role, arbitrary URL/key",async()=>{
+ reset();await writer.createNovel(actor,metadata);const form=state.calls[0].options.body;
+ assert.deepEqual([...form.keys()],["title","description","status","genre","genre","cover"]);assert.deepEqual(form.getAll("genre"),["5","6"]);assert.equal(form.get("cover").name,"cover.png");assert.equal(state.calls[0].options.headers["Content-Type"],undefined);
+ await writer.saveChapter(actor,91,901,{...chapter,publish:true,actorId:999,role:"admin"});
+ assert.deepEqual(JSON.parse(state.calls[1].options.body),{title:chapter.title,content:chapter.content,intent:"publish"});
 });
-
-test("exhausted content deadlocks compensate once without creating another chapter", async (context) => {
-  const { writes } = database(context, { "chapter_contents.insert": ["40P01", "40P01", "40P01"] });
-  await assert.rejects(saveChapter(author, 91, null, input), (error) => error.code === "DATABASE_ERROR");
-  assert.equal(writes("chapters", "insert").length, 1);
-  assert.equal(writes("chapter_contents", "insert").length, 3);
-  assert.equal(writes("chapters", "delete").length, 1);
-  assert.deepEqual(writes("chapters", "delete")[0].filters, [["chapter_id", 901]]);
-  assert.equal(writes("novels", "update").length, 0);
+test("dot segments and malformed IDs cannot turn chapter deletion into novel deletion",async()=>{
+ reset();
+ for(const id of ["..",".","1/../2","01",0,-1,2147483648]) {
+  await assert.rejects(writer.deleteChapter(actor,91,id),e=>e.status===404);
+  await assert.rejects(writer.saveChapter(actor,91,id,chapter),e=>e.status===404);
+  await assert.rejects(writer.deleteNovel(actor,id),e=>e.status===404);
+ }
+ await assert.rejects(novels.getNovel(".."),e=>e.status===400);
+ await assert.rejects(chapters.listChapters(".."),e=>e.status===400);
+ await assert.rejects(chapters.getChapter("synthetic",".."),e=>e.status===400);
+ assert.equal(await catalog.getNovelDetail(".."),null);assert.equal(state.calls.length,0);
 });
-
-test("exhausted metadata deadlocks stop before content or compensation", async (context) => {
-  const { writes } = database(context, { "chapters.insert": ["40P01", "40P01", "40P01"] });
-  await assert.rejects(saveChapter(author, 91, null, input), (error) => error.code === "DATABASE_ERROR");
-  assert.equal(writes("chapters", "insert").length, 3);
-  assert.equal(writes("chapter_contents", "insert").length, 0);
-  assert.equal(writes("chapters", "delete").length, 0);
+for(const code of ["40P01","23505","23503","COMMIT_OUTCOME_UNKNOWN"])test("mutation "+code+" surfaces once without retry or compensating legacy write",async()=>{
+ reset(()=>response({code,message:"Synthetic failure"},503));
+ for(const operation of [()=>writer.createNovel(actor,metadata),()=>writer.updateNovel(actor,91,metadata),()=>writer.saveChapter(actor,91,null,chapter),()=>writer.saveChapter(actor,91,901,chapter),()=>writer.deleteChapter(actor,91,901),()=>writer.deleteNovel(actor,91)]){
+ const before=state.calls.length;await assert.rejects(operation(),e=>e.code===code&&e.message==="Synthetic failure");assert.equal(state.calls.length,before+1);}
 });
-
-test("a concurrent chapter-number unique violation is surfaced without blind replay", async (context) => {
-  const { writes } = database(context, { "chapters.insert": ["23505"] });
-  await assert.rejects(saveChapter(author, 91, null, input), (error) => error.code === "DATABASE_ERROR");
-  assert.equal(writes("chapters", "insert").length, 1);
-  assert.equal(writes("chapter_contents", "insert").length, 0);
+test("network ambiguity never replays; bad Origin stops HTTP; ownership error preserved",async()=>{
+ reset(()=>{throw Error("Synthetic response lost");});await assert.rejects(writer.saveChapter(actor,91,null,chapter),e=>e.code==="BACKEND_UNAVAILABLE");assert.equal(state.calls.length,1);
+ reset();state.origin="https://attacker.invalid";await assert.rejects(writer.createNovel(actor,metadata),e=>e.status===403);assert.equal(state.calls.length,0);
+ reset(()=>response({code:"FORBIDDEN",message:"Synthetic ownership denial"},403));await assert.rejects(writer.deleteNovel(actor,91),e=>e.status===403&&e.code==="FORBIDDEN");assert.equal(state.calls.length,1);
 });
-
-test("editing a chapter retries content UPSERT without repeating metadata or counters", async (context) => {
-  const { writes } = database(context, { "chapter_contents.upsert": ["40P01", "40P01"] });
-  assert.equal(await saveChapter(author, 91, 901, input), 901);
-  assert.equal(writes("chapters", "update").length, 1);
-  assert.equal(writes("chapter_contents", "upsert").length, 3);
-  assert.equal(writes("novels", "update").length, 1);
+test("all public paths and genre options omit session and preserve raw DTO/query encoding",async()=>{
+ const dto={synthetic:true};reset(()=>response(dto,200,{total:1}));
+ await genres.listGenres();await writer.listGenreOptions();
+ // List endpoint must return an array, unlike individual DTOs.
+ globalThis.fetch=async(url,options)=>{state.calls.push({url,options});return response(new URL(url).pathname==="/api/v1/novels"?[]:dto,200,{total:0});};
+ await novels.listNovels({from:0,to:19,q:"a & b",genre:"staging-novely-fantasy"});
+ await novels.getNovel("synthetic");await chapters.listChapters("synthetic");await chapters.getChapter("synthetic",1);
+ await catalog.getHomeSections();assert.deepEqual(await catalog.getNovelDetail("synthetic"),dto);
+ assert.deepEqual(state.calls.map(c=>new URL(c.url).pathname),["/api/v1/genres","/api/v1/genres","/api/v1/novels","/api/v1/novels/synthetic","/api/v1/novels/synthetic/chapters","/api/v1/novels/synthetic/chapters/1","/api/v1/catalog/home","/api/v1/catalog/novels/synthetic"]);
+ assert.equal(new URL(state.calls[2].url).searchParams.get("q"),"a & b");
+ for(const c of state.calls){assert.equal(c.options.headers.Cookie,undefined);assert.equal(c.options.cache,"no-store");}
 });
-
-test("editing metadata also has bounded statement-level deadlock recovery", async (context) => {
-  const { writes } = database(context, { "chapters.update": ["40P01"] });
-  assert.equal(await saveChapter(author, 91, 901, input), 901);
-  assert.equal(writes("chapters", "update").length, 2);
-  assert.equal(writes("chapter_contents", "upsert").length, 1);
+test("inclusive ranges preserve exact total, nonaligned pages and limit 100",async()=>{
+ const all=Array.from({length:250},(_,i)=>({novel_id:i+1}));
+ reset(url=>{const q=new URL(url).searchParams;const page=Number(q.get("page")),limit=Number(q.get("limit"));assert.ok(limit<=100);return response(all.slice((page-1)*limit,page*limit),200,{total:250});});
+ assert.deepEqual(await novels.listNovels({from:15,to:44}),{items:all.slice(15,45),total:250});assert.equal(state.calls.length,2);
+ assert.deepEqual(await novels.listNovels({from:50,to:220}),{items:all.slice(50,221),total:250});await assert.rejects(novels.listNovels({from:-1,to:20}),e=>e.status===400);
 });
-
-test("deleting content retries only that step and preserves child-first ordering", async (context) => {
-  const { writes, requests } = database(context, { "chapter_contents.delete": ["40P01", "40P01"] });
-  await deleteChapter(author, 91, 901);
-  assert.equal(writes("comments", "delete").length, 1);
-  assert.equal(writes("chapter_likes", "delete").length, 1);
-  assert.equal(writes("reading_progress", "update").length, 1);
-  assert.equal(writes("chapter_contents", "delete").length, 3);
-  assert.equal(writes("chapters", "delete").length, 1);
-  const order = requests.filter((request) => request.operation !== "select").map((request) => request.table);
-  assert.deepEqual(order, ["comments", "chapter_likes", "reading_progress", "chapter_contents", "chapter_contents", "chapter_contents", "chapters", "novels"]);
+test("catalog missing/database mapping, genre lookup and stable paragraph IDs",async()=>{
+ reset(url=>{
+ const path=new URL(url).pathname;
+ if(path.endsWith("/missing")||path.endsWith("/chapters/9"))return response({code:"NOT_FOUND",message:"Synthetic missing"},404);
+ if(path.endsWith("/broken"))return response({code:"DATABASE_ERROR",message:"Synthetic database error"},503);
+ if(path.endsWith("/genres"))return response([{genre_id:5,slug:"staging-novely-fantasy",name:"[STAGING] Novely Fantasy"}]);
+ if(path.includes("/catalog/"))return response({id:"synthetic",chapters:[{number:1,title:"First"}]});
+ if(path.endsWith("/chapters/1"))return response({chapter_number:1,content:"First paragraph\n\nSecond paragraph",prev_chapter:null,next_chapter:2});
+ return response([{slug:"synthetic",title:"Synthetic",genres:[]}],200,{total:1});
+ });
+ assert.equal(await catalog.getNovelDetail("missing"),null);assert.equal(await catalog.getReaderData("synthetic",0),null);assert.equal(await catalog.getReaderData("synthetic",9),null);
+ await assert.rejects(catalog.getNovelDetail("broken"),e=>e.status===503);
+ assert.deepEqual((await catalog.getReaderData("synthetic",1)).chapter,{number:1,title:"First",paragraphs:[{id:"p1",text:"First paragraph"},{id:"p2",text:"Second paragraph"}]});
+ assert.equal((await catalog.getGenrePage("[STAGING] NOVELY FANTASY")).genre.genre_id,5);assert.deepEqual(await catalog.getGenrePage("unknown"),{genre:null,novels:[]});
+ assert.equal((await catalog.searchNovels("Synthetic"))[0].id,"synthetic");
 });
-
-test("content FK failure is not retried and does not replay a create workflow", async (context) => {
-  const { writes } = database(context, { "chapter_contents.insert": ["23503"] });
-  await assert.rejects(saveChapter(author, 91, null, input), (error) => error.code === "DATABASE_ERROR");
-  assert.equal(writes("chapters", "insert").length, 1);
-  assert.equal(writes("chapter_contents", "insert").length, 1);
-  assert.equal(writes("chapters", "delete").length, 1);
-});
-
-test("Writer ownership checks still reject other authors before any write", async (context) => {
-  const { requests } = database(context);
-  await assert.rejects(saveChapter({ id: 8, role: "author" }, 91, null, input), (error) => error.status === 403);
-  assert.equal(requests.filter((request) => request.operation !== "select").length, 0);
+test("Writer action validates IDs, preserves result and invalidates reader route",async()=>{
+ reset();const form=new FormData();for(const [k,v] of Object.entries({novelId:"91",title:"Synthetic",content:"Synthetic content",intent:"draft"}))form.set(k,v);
+ const result=await actions.saveChapterAction(null,form);assert.equal(result.ok,true);assert.equal(result.chapterId,901);assert.equal(result.updated,false);
+ assert.ok(state.revalidated.some(v=>v[0]==="/novels/[id]/chapters/[chapterNumber]"&&v[1]==="page"));
+ const before=state.calls.length;form.set("chapterId","not-an-id");assert.ok((await actions.saveChapterAction(null,form)).error);assert.equal(state.calls.length,before);
+ for(const file of ["novels","chapters","genres","catalog","writer"]){const source=await readFile(new URL("../src/server/services/"+file+".js",import.meta.url),"utf8");assert.doesNotMatch(source,/createAdminClient|\.from\(|retryDeadlockedQuery|uploadImage|removeImage/);}
 });

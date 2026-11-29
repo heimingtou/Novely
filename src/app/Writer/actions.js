@@ -21,16 +21,23 @@ const chapterSchema = z.object({
 
 function failure(error, scope) {
   if (error instanceof ApiError) return { error: error.message };
-  console.error(`[writer] ${scope}`, error);
+  console.error(`[writer] ${scope} failed`);
   return { error: "Không thể lưu lúc này, vui lòng thử lại." };
 }
 
-const optionalId = (value) => (value ? Number(value) : null);
+const optionalId = (value) => {
+  if (value === null || value === undefined || value === "") return null;
+  if (!/^\d+$/.test(String(value)) || !Number.isSafeInteger(Number(value)) || Number(value) <= 0 || Number(value) > 2147483647) {
+    throw new ApiError(400, "BAD_ID", "ID không hợp lệ.");
+  }
+  return Number(value);
+};
 
 function revalidateWriter() {
   revalidatePath("/Writer", "layout");
   revalidatePath("/"); // trang chủ, danh sách, chi tiết truyện công khai
   revalidatePath("/novels/[id]", "page");
+  revalidatePath("/novels/[id]/chapters/[chapterNumber]", "page");
 }
 
 export async function saveNovelAction(_prevState, formData) {
