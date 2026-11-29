@@ -1,6 +1,36 @@
 # Novely Backend — Foundation, Authentication và User/Profile Read
 
-Express 5 chạy độc lập với Frontend Next.js ở thư mục gốc, theo kiến trúc Layered Modular Monolith. Foundation cung cấp Prisma, readiness, transaction và cấu hình Supabase chỉ đọc. BE03.2–BE03.4 cung cấp Auth/User trên Local; BE03.5a bổ sung native Storage adapter và kiểm chứng role giới hạn/RLS trên Local cô lập. Frontend chưa chuyển sang Express; browser/Staging integration còn gate cấu hình và phê duyệt riêng.
+## BE04.2–BE04.5 — Novel/Chapter (Local)
+
+17 API Novel/Catalog/Writer đã triển khai theo
+[BE04.1](../docs/be04-1-novel-chapter-contract.md), nghiệm thu/giới hạn tại
+[BE04.2–5](../docs/be04-2-to-5-novel-chapter-acceptance.md). Next.js chưa chuyển
+Novel/Chapter sang Express. Chưa enable Staging/Production: role Auth Staging hiện
+có không có các grants/policies mới, admission hiện tại phải giữ fail closed.
+[Proposal BE04.6](../docs/be04-6-novel-chapter-staging-proposal.md) cần review riêng.
+
+Chạy đúng bộ test Local từ root: `npm.cmd run test:novels --prefix backend`.
+Helper tái sử dụng credential Local đã có, từ chối host cloud, chỉ clone DDL/FK/
+trigger của `novely_restore_test` vào database ngẫu nhiên mới, không copy dữ liệu.
+Test LOGIN riêng không superuser/BYPASSRLS, fixture synthetic, fake HTTP Storage;
+database và role test bị xóa trong finally, không reset source/sequence.
+
+Novel create/update dùng multipart (`title,description,status,genre` lặp, `cover`);
+cover tạo mới bắt buộc, PNG/JPEG/WebP ≤750KiB, request ≤3MiB. Chapter save dùng JSON
+`title,content,intent=draft|publish`, request ≤512KiB, content ≤50000 UTF-16 units.
+Mọi write cần session DB và Origin allowlist. GET public published-only, Writer
+own/admin; no-store. Ghi canonical `chapters.content`, trigger đồng bộ legacy.
+Promotion reader→author qua function hẹp trong cùng transaction, không UPDATE(role)
+bằng runtime. Mutation không tự retry khi commit/network không rõ kết quả.
+
+Cover adapter server-only dùng ba biến `SUPABASE_COVER_STORAGE_PROJECT_REF`,
+`SUPABASE_COVER_STORAGE_URL`, `SUPABASE_COVER_STORAGE_SECRET_KEY` riêng; thiếu cấu
+hình trả503, Production bị chặn. Chưa provision covers bucket/credential cloud.
+Old-cover deletion luôn tắt, không có env bật ngầm; ảnh mới chỉ cleanup khi DB work
+thất bại trước COMMIT, unknown commit giữ ảnh để đối soát. Không dùng env Next hoặc
+API server key làm tài khoản PostgreSQL.
+
+Express 5 chạy độc lập với Frontend Next.js ở thư mục gốc, theo kiến trúc Layered Modular Monolith. Foundation cung cấp Prisma, readiness, transaction và cấu hình Supabase chỉ đọc. BE03 Auth/User đã nghiệm thu Local và tích hợp server-side Next trên Staging; BE04 Novel/Chapter mới nghiệm thu Local như phạm vi trên, còn gate Staging/browser riêng.
 
 ## Yêu cầu và chạy local
 

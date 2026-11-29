@@ -27,8 +27,12 @@ async function definitions(client, tables) {
 }
 const digest = (value) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 
-export async function limitedLocal({ includeReadTables = false, publicTemp = false } = {}) {
-  const tables = [...baseTables, ...(includeReadTables ? ["novels", "reviews"] : [])];
+export async function limitedLocal({ includeReadTables = false, includeNovelTables = false, publicTemp = false } = {}) {
+  const tables = includeNovelTables
+    ? [...baseTables, "novels", "reviews", "genres", "novel_genres", "chapters", "chapter_contents",
+      "chapter_likes", "comments", "novel_likes", "bookshelves", "reading_progress", "interact_novel", "interact_novel_day",
+      "forum_category", "forum_post", "forum_comment", "forum_reaction", "forum_report"]
+    : [...baseTables, ...(includeReadTables ? ["novels", "reviews"] : [])];
   const source = await openRestore(); // Rejects Supabase and verifies Local identity first.
   const metadata = await definitions(source.client, tables), before = digest(metadata);
   const suffix = randomBytes(6).toString("hex");

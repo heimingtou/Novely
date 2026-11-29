@@ -1,0 +1,977 @@
+{
+  "status": "PROPOSAL_ONLY_LOCAL_VERIFIED_NO_CLOUD_APPLY",
+  "target": {
+    "projectRef": "bcttdqldlvqtmepxhxwz",
+    "denyProductionRef": "sctbtzvlzrhrhqveceln",
+    "role": "novely_auth_staging",
+    "host": "aws-1-ap-northeast-1.pooler.supabase.com",
+    "port": 5432,
+    "database": "postgres",
+    "postgresMajor": 17
+  },
+  "proposedMode": "supabase-novel-staging",
+  "modeImplemented": false,
+  "basePlan": "backend/src/database/staging-auth-plan.json",
+  "basePolicies": "backend/src/database/staging-auth-policies.json",
+  "preserveBasePolicies": 11,
+  "preserveProductionGuard": true,
+  "preserveLegacyFunctionFingerprints": true,
+  "preserveEventTriggerFingerprint": true,
+  "preserveBusinessSchemaAndTriggers": true,
+  "localVerification": {
+    "versionNumber": 180003,
+    "physicalTables": 21,
+    "rlsForcedInDisposableDatabase": true,
+    "runtimeSuperuser": false,
+    "runtimeBypassRls": false,
+    "sourceDataCopied": false
+  },
+  "additionalPolicies": [
+    {
+      "tablename": "bookshelves",
+      "policyname": "be04_descendant_delete",
+      "permissive": "PERMISSIVE",
+      "cmd": "DELETE",
+      "qual": "(EXISTS ( SELECT\n   FROM novels n\n  WHERE ((n.novel_id = bookshelves.novel_id) AND ((n.author_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) OR (EXISTS ( SELECT\n           FROM users u\n          WHERE ((u.user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) AND ((u.role)::text = 'admin'::text))))))))",
+      "with_check": null
+    },
+    {
+      "tablename": "bookshelves",
+      "policyname": "be04_read",
+      "permissive": "PERMISSIVE",
+      "cmd": "SELECT",
+      "qual": "true",
+      "with_check": null
+    },
+    {
+      "tablename": "chapter_contents",
+      "policyname": "be04_contents_insert",
+      "permissive": "PERMISSIVE",
+      "cmd": "INSERT",
+      "qual": null,
+      "with_check": "((pg_trigger_depth() > 0) AND (EXISTS ( SELECT\n   FROM (chapters c\n     JOIN novels n USING (novel_id))\n  WHERE ((c.chapter_id = chapter_contents.chapter_id) AND ((n.author_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) OR (EXISTS ( SELECT\n           FROM users u\n          WHERE ((u.user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) AND ((u.role)::text = 'admin'::text)))))))))"
+    },
+    {
+      "tablename": "chapter_contents",
+      "policyname": "be04_contents_read",
+      "permissive": "PERMISSIVE",
+      "cmd": "SELECT",
+      "qual": "true",
+      "with_check": null
+    },
+    {
+      "tablename": "chapter_contents",
+      "policyname": "be04_contents_update",
+      "permissive": "PERMISSIVE",
+      "cmd": "UPDATE",
+      "qual": "((pg_trigger_depth() > 0) AND (EXISTS ( SELECT\n   FROM (chapters c\n     JOIN novels n USING (novel_id))\n  WHERE ((c.chapter_id = chapter_contents.chapter_id) AND ((n.author_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) OR (EXISTS ( SELECT\n           FROM users u\n          WHERE ((u.user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) AND ((u.role)::text = 'admin'::text)))))))))",
+      "with_check": null
+    },
+    {
+      "tablename": "chapter_contents",
+      "policyname": "be04_descendant_delete",
+      "permissive": "PERMISSIVE",
+      "cmd": "DELETE",
+      "qual": "(EXISTS ( SELECT\n   FROM (chapters c\n     JOIN novels n USING (novel_id))\n  WHERE ((c.chapter_id = chapter_contents.chapter_id) AND ((n.author_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) OR (EXISTS ( SELECT\n           FROM users u\n          WHERE ((u.user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) AND ((u.role)::text = 'admin'::text))))))))",
+      "with_check": null
+    },
+    {
+      "tablename": "chapter_likes",
+      "policyname": "be04_chapter_likes_read",
+      "permissive": "PERMISSIVE",
+      "cmd": "SELECT",
+      "qual": "true",
+      "with_check": null
+    },
+    {
+      "tablename": "chapter_likes",
+      "policyname": "be04_descendant_delete",
+      "permissive": "PERMISSIVE",
+      "cmd": "DELETE",
+      "qual": "(EXISTS ( SELECT\n   FROM (chapters c\n     JOIN novels n USING (novel_id))\n  WHERE ((c.chapter_id = chapter_likes.chapter_id) AND ((n.author_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) OR (EXISTS ( SELECT\n           FROM users u\n          WHERE ((u.user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) AND ((u.role)::text = 'admin'::text))))))))",
+      "with_check": null
+    },
+    {
+      "tablename": "chapters",
+      "policyname": "be04_chapters_delete",
+      "permissive": "PERMISSIVE",
+      "cmd": "DELETE",
+      "qual": "(EXISTS ( SELECT\n   FROM novels n\n  WHERE ((n.novel_id = chapters.novel_id) AND ((n.author_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) OR (EXISTS ( SELECT\n           FROM users u\n          WHERE ((u.user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) AND ((u.role)::text = 'admin'::text))))))))",
+      "with_check": null
+    },
+    {
+      "tablename": "chapters",
+      "policyname": "be04_chapters_insert",
+      "permissive": "PERMISSIVE",
+      "cmd": "INSERT",
+      "qual": null,
+      "with_check": "((count_view = 0) AND (count_like = 0) AND (count_comment = 0) AND (EXISTS ( SELECT\n   FROM novels n\n  WHERE ((n.novel_id = chapters.novel_id) AND ((n.author_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) OR (EXISTS ( SELECT\n           FROM users u\n          WHERE ((u.user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) AND ((u.role)::text = 'admin'::text)))))))))"
+    },
+    {
+      "tablename": "chapters",
+      "policyname": "be04_chapters_update",
+      "permissive": "PERMISSIVE",
+      "cmd": "UPDATE",
+      "qual": "(EXISTS ( SELECT\n   FROM novels n\n  WHERE ((n.novel_id = chapters.novel_id) AND ((n.author_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) OR (EXISTS ( SELECT\n           FROM users u\n          WHERE ((u.user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) AND ((u.role)::text = 'admin'::text))))))))",
+      "with_check": "((pg_trigger_depth() > 0) OR ((count_like = ( SELECT c.count_like\n   FROM chapters c\n  WHERE (c.chapter_id = chapters.chapter_id))) AND (count_comment = ( SELECT c.count_comment\n   FROM chapters c\n  WHERE (c.chapter_id = chapters.chapter_id)))))"
+    },
+    {
+      "tablename": "chapters",
+      "policyname": "be04_read",
+      "permissive": "PERMISSIVE",
+      "cmd": "SELECT",
+      "qual": "true",
+      "with_check": null
+    },
+    {
+      "tablename": "comments",
+      "policyname": "be04_descendant_delete",
+      "permissive": "PERMISSIVE",
+      "cmd": "DELETE",
+      "qual": "(EXISTS ( SELECT\n   FROM (chapters c\n     JOIN novels n USING (novel_id))\n  WHERE ((c.chapter_id = comments.chapter_id) AND ((n.author_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) OR (EXISTS ( SELECT\n           FROM users u\n          WHERE ((u.user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) AND ((u.role)::text = 'admin'::text))))))))",
+      "with_check": null
+    },
+    {
+      "tablename": "comments",
+      "policyname": "be04_read",
+      "permissive": "PERMISSIVE",
+      "cmd": "SELECT",
+      "qual": "true",
+      "with_check": null
+    },
+    {
+      "tablename": "genres",
+      "policyname": "be04_read",
+      "permissive": "PERMISSIVE",
+      "cmd": "SELECT",
+      "qual": "true",
+      "with_check": null
+    },
+    {
+      "tablename": "interact_novel",
+      "policyname": "be04_descendant_delete",
+      "permissive": "PERMISSIVE",
+      "cmd": "DELETE",
+      "qual": "(EXISTS ( SELECT\n   FROM novels n\n  WHERE ((n.novel_id = interact_novel.novel_id) AND ((n.author_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) OR (EXISTS ( SELECT\n           FROM users u\n          WHERE ((u.user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) AND ((u.role)::text = 'admin'::text))))))))",
+      "with_check": null
+    },
+    {
+      "tablename": "interact_novel",
+      "policyname": "be04_read",
+      "permissive": "PERMISSIVE",
+      "cmd": "SELECT",
+      "qual": "true",
+      "with_check": null
+    },
+    {
+      "tablename": "interact_novel_day",
+      "policyname": "be04_descendant_delete",
+      "permissive": "PERMISSIVE",
+      "cmd": "DELETE",
+      "qual": "(EXISTS ( SELECT\n   FROM novels n\n  WHERE ((n.novel_id = interact_novel_day.novel_id) AND ((n.author_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) OR (EXISTS ( SELECT\n           FROM users u\n          WHERE ((u.user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) AND ((u.role)::text = 'admin'::text))))))))",
+      "with_check": null
+    },
+    {
+      "tablename": "interact_novel_day",
+      "policyname": "be04_read",
+      "permissive": "PERMISSIVE",
+      "cmd": "SELECT",
+      "qual": "true",
+      "with_check": null
+    },
+    {
+      "tablename": "novel_genres",
+      "policyname": "be04_genres_delete",
+      "permissive": "PERMISSIVE",
+      "cmd": "DELETE",
+      "qual": "(EXISTS ( SELECT\n   FROM novels n\n  WHERE ((n.novel_id = novel_genres.novel_id) AND ((n.author_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) OR (EXISTS ( SELECT\n           FROM users u\n          WHERE ((u.user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) AND ((u.role)::text = 'admin'::text))))))))",
+      "with_check": null
+    },
+    {
+      "tablename": "novel_genres",
+      "policyname": "be04_genres_insert",
+      "permissive": "PERMISSIVE",
+      "cmd": "INSERT",
+      "qual": null,
+      "with_check": "(EXISTS ( SELECT\n   FROM novels n\n  WHERE ((n.novel_id = novel_genres.novel_id) AND ((n.author_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) OR (EXISTS ( SELECT\n           FROM users u\n          WHERE ((u.user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) AND ((u.role)::text = 'admin'::text))))))))"
+    },
+    {
+      "tablename": "novel_genres",
+      "policyname": "be04_read",
+      "permissive": "PERMISSIVE",
+      "cmd": "SELECT",
+      "qual": "true",
+      "with_check": null
+    },
+    {
+      "tablename": "novel_likes",
+      "policyname": "be04_descendant_delete",
+      "permissive": "PERMISSIVE",
+      "cmd": "DELETE",
+      "qual": "(EXISTS ( SELECT\n   FROM novels n\n  WHERE ((n.novel_id = novel_likes.novel_id) AND ((n.author_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) OR (EXISTS ( SELECT\n           FROM users u\n          WHERE ((u.user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) AND ((u.role)::text = 'admin'::text))))))))",
+      "with_check": null
+    },
+    {
+      "tablename": "novel_likes",
+      "policyname": "be04_novel_likes_read",
+      "permissive": "PERMISSIVE",
+      "cmd": "SELECT",
+      "qual": "true",
+      "with_check": null
+    },
+    {
+      "tablename": "novels",
+      "policyname": "be04_novels_delete",
+      "permissive": "PERMISSIVE",
+      "cmd": "DELETE",
+      "qual": "((author_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) OR (EXISTS ( SELECT\n   FROM users u\n  WHERE ((u.user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) AND ((u.role)::text = 'admin'::text)))))",
+      "with_check": null
+    },
+    {
+      "tablename": "novels",
+      "policyname": "be04_novels_update",
+      "permissive": "PERMISSIVE",
+      "cmd": "UPDATE",
+      "qual": "((author_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) OR (EXISTS ( SELECT\n   FROM users u\n  WHERE ((u.user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) AND ((u.role)::text = 'admin'::text)))))",
+      "with_check": "((author_id = ( SELECT n.author_id\n   FROM novels n\n  WHERE (n.novel_id = novels.novel_id))) AND ((pg_trigger_depth() > 0) OR (count_like = ( SELECT n.count_like\n   FROM novels n\n  WHERE (n.novel_id = novels.novel_id)))))"
+    },
+    {
+      "tablename": "reading_progress",
+      "policyname": "be04_descendant_delete",
+      "permissive": "PERMISSIVE",
+      "cmd": "DELETE",
+      "qual": "(EXISTS ( SELECT\n   FROM novels n\n  WHERE ((n.novel_id = reading_progress.novel_id) AND ((n.author_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) OR (EXISTS ( SELECT\n           FROM users u\n          WHERE ((u.user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) AND ((u.role)::text = 'admin'::text))))))))",
+      "with_check": null
+    },
+    {
+      "tablename": "reading_progress",
+      "policyname": "be04_progress_null",
+      "permissive": "PERMISSIVE",
+      "cmd": "UPDATE",
+      "qual": "(EXISTS ( SELECT\n   FROM novels n\n  WHERE ((n.novel_id = reading_progress.novel_id) AND ((n.author_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) OR (EXISTS ( SELECT\n           FROM users u\n          WHERE ((u.user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) AND ((u.role)::text = 'admin'::text))))))))",
+      "with_check": "(chapter_id IS NULL)"
+    },
+    {
+      "tablename": "reading_progress",
+      "policyname": "be04_read",
+      "permissive": "PERMISSIVE",
+      "cmd": "SELECT",
+      "qual": "true",
+      "with_check": null
+    },
+    {
+      "tablename": "reviews",
+      "policyname": "be04_descendant_delete",
+      "permissive": "PERMISSIVE",
+      "cmd": "DELETE",
+      "qual": "(EXISTS ( SELECT\n   FROM novels n\n  WHERE ((n.novel_id = reviews.novel_id) AND ((n.author_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) OR (EXISTS ( SELECT\n           FROM users u\n          WHERE ((u.user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) AND ((u.role)::text = 'admin'::text))))))))",
+      "with_check": null
+    }
+  ],
+  "effectiveLocalColumnPrivileges": [
+    {
+      "table_name": "bookshelves",
+      "column_name": "novel_id",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "chapter_contents",
+      "column_name": "chapter_id",
+      "privilege_type": "INSERT"
+    },
+    {
+      "table_name": "chapter_contents",
+      "column_name": "chapter_id",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "chapter_contents",
+      "column_name": "content",
+      "privilege_type": "INSERT"
+    },
+    {
+      "table_name": "chapter_contents",
+      "column_name": "content",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "chapter_contents",
+      "column_name": "content",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "table_name": "chapter_likes",
+      "column_name": "chapter_id",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "chapters",
+      "column_name": "chapter_id",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "chapters",
+      "column_name": "chapter_number",
+      "privilege_type": "INSERT"
+    },
+    {
+      "table_name": "chapters",
+      "column_name": "chapter_number",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "chapters",
+      "column_name": "content",
+      "privilege_type": "INSERT"
+    },
+    {
+      "table_name": "chapters",
+      "column_name": "content",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "chapters",
+      "column_name": "content",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "table_name": "chapters",
+      "column_name": "count_comment",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "chapters",
+      "column_name": "count_comment",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "table_name": "chapters",
+      "column_name": "count_like",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "chapters",
+      "column_name": "count_like",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "table_name": "chapters",
+      "column_name": "count_view",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "chapters",
+      "column_name": "novel_id",
+      "privilege_type": "INSERT"
+    },
+    {
+      "table_name": "chapters",
+      "column_name": "novel_id",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "chapters",
+      "column_name": "published_at",
+      "privilege_type": "INSERT"
+    },
+    {
+      "table_name": "chapters",
+      "column_name": "published_at",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "chapters",
+      "column_name": "published_at",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "table_name": "chapters",
+      "column_name": "status",
+      "privilege_type": "INSERT"
+    },
+    {
+      "table_name": "chapters",
+      "column_name": "status",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "chapters",
+      "column_name": "status",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "table_name": "chapters",
+      "column_name": "title",
+      "privilege_type": "INSERT"
+    },
+    {
+      "table_name": "chapters",
+      "column_name": "title",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "chapters",
+      "column_name": "title",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "table_name": "chapters",
+      "column_name": "updated_at",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "table_name": "chapters",
+      "column_name": "word_count",
+      "privilege_type": "INSERT"
+    },
+    {
+      "table_name": "chapters",
+      "column_name": "word_count",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "chapters",
+      "column_name": "word_count",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "table_name": "comments",
+      "column_name": "chapter_id",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "comments",
+      "column_name": "created_at",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "comments",
+      "column_name": "deleted_at",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "follows",
+      "column_name": "created_at",
+      "privilege_type": "INSERT"
+    },
+    {
+      "table_name": "follows",
+      "column_name": "created_at",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "follows",
+      "column_name": "follow_id",
+      "privilege_type": "INSERT"
+    },
+    {
+      "table_name": "follows",
+      "column_name": "follow_id",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "follows",
+      "column_name": "follower_id",
+      "privilege_type": "INSERT"
+    },
+    {
+      "table_name": "follows",
+      "column_name": "follower_id",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "genres",
+      "column_name": "genre_id",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "genres",
+      "column_name": "name",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "genres",
+      "column_name": "slug",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "interact_novel",
+      "column_name": "age_unknown",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "interact_novel",
+      "column_name": "eighteen_to_thirty_five",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "interact_novel",
+      "column_name": "female",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "interact_novel",
+      "column_name": "gender_other",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "interact_novel",
+      "column_name": "male",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "interact_novel",
+      "column_name": "novel_id",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "interact_novel",
+      "column_name": "over_thirty_five",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "interact_novel",
+      "column_name": "under_eighteen",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "interact_novel",
+      "column_name": "view",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "interact_novel_day",
+      "column_name": "count_like",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "interact_novel_day",
+      "column_name": "count_view",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "interact_novel_day",
+      "column_name": "day",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "interact_novel_day",
+      "column_name": "novel_id",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "novel_genres",
+      "column_name": "genre_id",
+      "privilege_type": "INSERT"
+    },
+    {
+      "table_name": "novel_genres",
+      "column_name": "genre_id",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "novel_genres",
+      "column_name": "novel_id",
+      "privilege_type": "INSERT"
+    },
+    {
+      "table_name": "novel_genres",
+      "column_name": "novel_id",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "novel_likes",
+      "column_name": "novel_id",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "novels",
+      "column_name": "author_id",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "novels",
+      "column_name": "count_chapter",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "novels",
+      "column_name": "count_chapter",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "table_name": "novels",
+      "column_name": "count_like",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "novels",
+      "column_name": "count_like",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "table_name": "novels",
+      "column_name": "cover_url",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "novels",
+      "column_name": "cover_url",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "table_name": "novels",
+      "column_name": "created_at",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "novels",
+      "column_name": "description",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "novels",
+      "column_name": "description",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "table_name": "novels",
+      "column_name": "last_chapter_at",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "novels",
+      "column_name": "last_chapter_at",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "table_name": "novels",
+      "column_name": "novel_id",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "novels",
+      "column_name": "published",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "novels",
+      "column_name": "published",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "table_name": "novels",
+      "column_name": "slug",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "novels",
+      "column_name": "slug",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "table_name": "novels",
+      "column_name": "status",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "novels",
+      "column_name": "status",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "table_name": "novels",
+      "column_name": "title",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "novels",
+      "column_name": "title",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "table_name": "novels",
+      "column_name": "updated_at",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "novels",
+      "column_name": "updated_at",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "table_name": "novels",
+      "column_name": "upper18",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "novels",
+      "column_name": "vip",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "profiles",
+      "column_name": "avatar",
+      "privilege_type": "INSERT"
+    },
+    {
+      "table_name": "profiles",
+      "column_name": "avatar",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "profiles",
+      "column_name": "avatar",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "table_name": "profiles",
+      "column_name": "bio",
+      "privilege_type": "INSERT"
+    },
+    {
+      "table_name": "profiles",
+      "column_name": "bio",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "profiles",
+      "column_name": "bio",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "table_name": "profiles",
+      "column_name": "birthday",
+      "privilege_type": "INSERT"
+    },
+    {
+      "table_name": "profiles",
+      "column_name": "birthday",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "profiles",
+      "column_name": "birthday",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "table_name": "profiles",
+      "column_name": "fb_link",
+      "privilege_type": "INSERT"
+    },
+    {
+      "table_name": "profiles",
+      "column_name": "fb_link",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "profiles",
+      "column_name": "fb_link",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "table_name": "profiles",
+      "column_name": "gender",
+      "privilege_type": "INSERT"
+    },
+    {
+      "table_name": "profiles",
+      "column_name": "gender",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "profiles",
+      "column_name": "gender",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "table_name": "profiles",
+      "column_name": "phone_number",
+      "privilege_type": "INSERT"
+    },
+    {
+      "table_name": "profiles",
+      "column_name": "phone_number",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "profiles",
+      "column_name": "phone_number",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "table_name": "profiles",
+      "column_name": "user_id",
+      "privilege_type": "INSERT"
+    },
+    {
+      "table_name": "profiles",
+      "column_name": "user_id",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "reading_progress",
+      "column_name": "chapter_id",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "reading_progress",
+      "column_name": "chapter_id",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "table_name": "reading_progress",
+      "column_name": "novel_id",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "reviews",
+      "column_name": "content",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "reviews",
+      "column_name": "created_at",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "reviews",
+      "column_name": "novel_id",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "reviews",
+      "column_name": "rating",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "reviews",
+      "column_name": "review_id",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "reviews",
+      "column_name": "user_id",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "users",
+      "column_name": "count_follower",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "users",
+      "column_name": "count_follower",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "table_name": "users",
+      "column_name": "count_following",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "users",
+      "column_name": "count_following",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "table_name": "users",
+      "column_name": "created_at",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "users",
+      "column_name": "email",
+      "privilege_type": "INSERT"
+    },
+    {
+      "table_name": "users",
+      "column_name": "email",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "users",
+      "column_name": "email",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "table_name": "users",
+      "column_name": "level",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "users",
+      "column_name": "password_hash",
+      "privilege_type": "INSERT"
+    },
+    {
+      "table_name": "users",
+      "column_name": "password_hash",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "users",
+      "column_name": "role",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "users",
+      "column_name": "updated_at",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "table_name": "users",
+      "column_name": "user_id",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "users",
+      "column_name": "username",
+      "privilege_type": "INSERT"
+    },
+    {
+      "table_name": "users",
+      "column_name": "username",
+      "privilege_type": "SELECT"
+    },
+    {
+      "table_name": "users",
+      "column_name": "username",
+      "privilege_type": "UPDATE"
+    }
+  ],
+  "promotion": {
+    "signature": "public.novely_be04_create_novel(text,text,text,text,text)",
+    "definitionSha256": "19cbade8eed5b44e451b5d6675afc4d5ad9155beedaf8cab95c140eff5c22252",
+    "securityDefiner": true,
+    "settings": [
+      "search_path=pg_catalog"
+    ],
+    "ownerMustBeAudited": true,
+    "executeOnlyRuntimeAndOwner": true,
+    "grantsUpdateUserRole": false,
+    "insertsOwnNovelAndPromotesInSameFunction": true,
+    "acceptsExistingNovelId": false,
+    "grantsDirectNovelInsert": false
+  },
+  "sqlSha256": {
+    "database/proposals/be04-6-novel-read-access.sql": "392a30b473cb90727d68a78fb2a687d69c62e4e137790334eb170c9c192d0191",
+    "database/proposals/be04-6-novel-write-access.sql": "82d1fc1e8722d6d1c2248247f453486947806de5370ab1126532f7bb7389a672"
+  },
+  "forbidden": [
+    "Production connection",
+    "global PUBLIC/default ACL changes",
+    "business DDL or trigger changes",
+    "runtime ownership/membership/BYPASSRLS",
+    "broad UPDATE(users.role)",
+    "enabling an unreviewed mode"
+  ],
+  "enablementRequires": [
+    "fresh read-only target/TLS/catalog/ACL/RLS/functions/default ACL audit",
+    "approved baseline hashes and controlled apply/rollback procedure",
+    "review and implement separate Staging verifier before draining old runtime",
+    "LOGIN PG17 tests after commit with permitted/denied paths",
+    "covers bucket approved and configured",
+    "synthetic fixtures/object cleanup receipts"
+  ]
+}
