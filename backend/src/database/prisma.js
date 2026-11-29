@@ -1,5 +1,6 @@
 import { loadDatabaseConfig } from "../config/database.js";
 import { verifySupabaseConnection } from "./verify-supabase.js";
+import { verifyAuthStaging } from "./verify-auth-staging.js";
 
 let runtimePromise;
 let shutdownPromise;
@@ -12,11 +13,12 @@ async function createRuntime() {
     import("@prisma/adapter-pg"), import("pg"),
   ]);
   const pool = new pg.Pool({ ...config.pool,
-    ...(config.profile === "supabase" ? { onConnect: (client) => verifySupabaseConnection(client, config) } : {}),
+    ...(config.profile === "supabase" ? { onConnect: (client) => verifySupabaseConnection(client, config) }
+      : config.profile === "supabase-auth-staging" ? { onConnect: (client) => verifyAuthStaging(client, config) } : {}),
   });
   pool.on("error", () => console.error("[database] Idle connection failed; details hidden."));
   try {
-    if (config.profile === "supabase") {
+    if (config.profile === "supabase" || config.profile === "supabase-auth-staging") {
       // Finish remote TLS/admission before an interactive transaction starts
       // its maxWait deadline. Readiness remains unavailable while this drains.
       const initialConnection = await pool.connect();

@@ -1,0 +1,123 @@
+[
+  {
+    "tablename": "follows",
+    "policyname": "novely_auth_staging_follows_delete",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "DELETE",
+    "qual": "(follower_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer)",
+    "with_check": null
+  },
+  {
+    "tablename": "follows",
+    "policyname": "novely_auth_staging_follows_insert",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "(follower_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer)"
+  },
+  {
+    "tablename": "follows",
+    "policyname": "novely_auth_staging_follows_read",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "SELECT",
+    "qual": "true",
+    "with_check": null
+  },
+  {
+    "tablename": "novels",
+    "policyname": "novely_auth_staging_novels_read",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "SELECT",
+    "qual": "true",
+    "with_check": null
+  },
+  {
+    "tablename": "profiles",
+    "policyname": "novely_auth_staging_profiles_insert",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "(user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer)"
+  },
+  {
+    "tablename": "profiles",
+    "policyname": "novely_auth_staging_profiles_read",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "SELECT",
+    "qual": "true",
+    "with_check": null
+  },
+  {
+    "tablename": "profiles",
+    "policyname": "novely_auth_staging_profiles_update",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "UPDATE",
+    "qual": "(user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer)",
+    "with_check": "(user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer)"
+  },
+  {
+    "tablename": "reviews",
+    "policyname": "novely_auth_staging_reviews_read",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "SELECT",
+    "qual": "true",
+    "with_check": null
+  },
+  {
+    "tablename": "users",
+    "policyname": "novely_auth_staging_users_read",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "SELECT",
+    "qual": "true",
+    "with_check": null
+  },
+  {
+    "tablename": "users",
+    "policyname": "novely_auth_staging_users_register",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "(((role)::text = 'reader'::text) AND (level = 1) AND (email_verified = false) AND (count_following = 0) AND (count_follower = 0))"
+  },
+  {
+    "tablename": "users",
+    "policyname": "novely_auth_staging_users_update",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "UPDATE",
+    "qual": "((user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) OR (pg_trigger_depth() > 0))",
+    "with_check": "((pg_trigger_depth() > 0) OR ((user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) AND (count_following = ( SELECT u.count_following\n   FROM users u\n  WHERE (u.user_id = users.user_id))) AND (count_follower = ( SELECT u.count_follower\n   FROM users u\n  WHERE (u.user_id = users.user_id)))))"
+  }
+]

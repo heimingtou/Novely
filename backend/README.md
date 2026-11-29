@@ -175,6 +175,13 @@ còn thiếu, năm adapter Next cần duyệt và đề xuất bcrypt, chưa đ�
 
 ### Health
 
+BE03.5b Staging đã kích hoạt runtime `novely_auth_staging`, admission riêng và bucket
+avatars; Production Foundation vẫn chỉ đọc. Env ngoài Git:
+`C:\Novely_Backups\novely-staging-runtime.env` (Express),
+`C:\Novely_Backups\novely-next-staging.env` (Next, không credential quản trị).
+Xem [nghiệm thu kích hoạt](../docs/be03-5b-staging-activation-acceptance.md).
+Chưa sửa adapter Next hoặc chạy browser; receipt chuẩn bị cũ bên dưới là lịch sử.
+
 Chuẩn bị Staging BE03.5b: API keys và PostgreSQL17 đã audit chỉ đọc; bucket avatars
 chưa tồn tại, runtime role/grants/admission mới còn chờ duyệt. Xem
 [phương án Staging](../docs/be03-5b-staging-preparation.md). Chưa bật mode Auth/User
