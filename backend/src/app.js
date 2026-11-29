@@ -7,13 +7,18 @@ import { createApiRouter } from "./routes.js";
 import { configureJsonSerialization } from "./shared/http/json.js";
 
 // Creating the app never opens a port or connects to a database.
-export function createApp({ config = loadConfig(), logger = console, getClient, readinessTimeoutMs } = {}) {
+export function createApp({ config = loadConfig(), logger = console, getClient, readinessTimeoutMs, avatarStorage } = {}) {
   const app = express();
   configureJsonSerialization(app);
   app.disable("x-powered-by");
   app.use(createCorsMiddleware(config.corsOrigins));
-  app.use(express.json({ limit: "100kb" }));
-  app.use("/api/v1", createApiRouter({ getClient, readinessTimeoutMs, config }));
+  const jsonBody = express.json({ limit: "100kb" });
+  app.use((request, response, next) => {
+    // Profile PUT owns bounded JSON/multipart parsing AFTER authentication/Origin.
+    if (request.method === "PUT" && /^\/api\/v1\/users\/me\/profile\/?$/i.test(request.path)) return next();
+    return jsonBody(request, response, next);
+  });
+  app.use("/api/v1", createApiRouter({ getClient, readinessTimeoutMs, config, avatarStorage, logger }));
   app.use(notFound);
   app.use(createErrorHandler(logger));
   return app;

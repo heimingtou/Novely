@@ -1,6 +1,6 @@
 # Novely Backend — Foundation, Authentication và User/Profile Read
 
-Express 5 chạy độc lập với Frontend Next.js ở thư mục gốc, theo kiến trúc Layered Modular Monolith. Foundation cung cấp Prisma, readiness, transaction và cấu hình Supabase chỉ đọc. BE03.2 bổ sung bốn API Authentication trên Local; BE03.3 bổ sung User/Profile Read. Frontend chưa chuyển sang Express; User write và upload chưa triển khai.
+Express 5 chạy độc lập với Frontend Next.js ở thư mục gốc, theo kiến trúc Layered Modular Monolith. Foundation cung cấp Prisma, readiness, transaction và cấu hình Supabase chỉ đọc. BE03.2–BE03.4 cung cấp Auth, User/Profile Read và Profile/Follow Write trên Local. Avatar được kiểm thử với adapter giả lập; adapter Storage thật chưa cấu hình. Frontend chưa chuyển sang Express.
 
 ## Yêu cầu và chạy local
 
@@ -111,6 +111,39 @@ chưa phân trang danh sách truyện. Không có API ghi hoặc follow-toggle t
 Kiểm thử riêng: `npm.cmd run test:user-read --prefix backend`, dùng cùng guard/credential
 Local như bộ Auth; fixture synthetic được dọn sau test. Không chạy bằng env Supabase.
 [Báo cáo BE03.3](../docs/be03-3-user-profile-read-acceptance.md) ghi đầy đủ kết quả và giới hạn.
+
+### Profile Update, Avatar & Follow (BE03.4, Local)
+
+- `PUT /api/v1/users/me/profile`: JSON hoặc multipart, username/email và các field
+  bio/birthday/gender/phone/facebook; multipart có thể kèm avatar File. Trả
+  `{data:{ok:true,message:"Cập nhật hồ sơ thành công!"}}`.
+- `POST /api/v1/users/:id/follow-toggle`: target ID nguyên dương khác actor; trả
+  `{data:{ok:true,following:boolean}}`.
+
+Cả hai yêu cầu cookie session còn user DB, Origin chính xác trong allowlist và
+trả no-store. Không nhận actor ID, role, hash, counters hoặc avatar URL từ client.
+Profile là PUT: field tùy chọn bỏ trống được lưu null, không phải PATCH từng field.
+
+Profile body tối đa 3 MiB kể cả multipart overhead/chunked, avatar tối đa 2 MiB,
+PNG/JPEG/WebP theo magic bytes. Dùng Node native Request.formData sau khi giới hạn
+buffer; các endpoint khác giữ JSON limit 100 KB. User/profile cập nhật atomic;
+row locks phối hợp avatar và follow, trigger hiện có tự cập nhật counters.
+
+`createApp({avatarStorage})` nhận adapter `upload({bucket,key,bytes,contentType})`
+trả canonical public URL và `removeOwned(url,actorId)` kiểm tra đúng project/bucket/
+actor UUID trước khi xóa. Upload phải upsert:false, không tái sử dụng key.
+**Chưa nối adapter Storage thật:** mặc định upload trả 503 STORAGE_UNAVAILABLE;
+JSON/multipart không có avatar vẫn hoạt động trên Local. Không tự nạp credential
+Supabase/Storage production. Adapter thật và quyền Storage cần review riêng.
+
+Chỉ dọn ảnh mới khi công việc transaction thất bại trước bước commit; chỉ dọn ảnh
+cũ sau commit thành công. COMMIT_OUTCOME_UNKNOWN trả 503: giữ ảnh và đọc lại hồ sơ/
+isFollowing trước khi người dùng quyết định thao tác tiếp; không tự retry toggle.
+Cleanup lỗi không đảo ngược commit, có log an toàn để đối soát ảnh dư.
+
+Kiểm thử: `npm.cmd run test:user-write --prefix backend`. Bộ read và write chọn
+file riêng, không tự chạy lẫn nhau. Xem [báo cáo BE03.4](../docs/be03-4-user-profile-write-acceptance.md)
+về concurrency, quyền DB/RLS và các gate trước tích hợp.
 
 ### Health
 
