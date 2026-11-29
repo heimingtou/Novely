@@ -7,7 +7,7 @@ const ADMIN_ROLES = new Set(["postgres", "supabase_admin", "authenticator", "ano
 
 export function parseDatabaseConfig(environment = process.env, { readCa = (path) => readFileSync(path, "utf8") } = {}) {
   const profile = environment.DATABASE_PROFILE ?? "local";
-  if (!["local", "local-transition", "supabase", "supabase-auth-staging"].includes(profile)) {
+  if (!["local", "local-transition", "supabase", "supabase-auth-staging", "supabase-novel-staging"].includes(profile)) {
     throw new Error("DATABASE_PROFILE phải là local, local-transition hoặc supabase.");
   }
   const value = environment.DATABASE_URL;
@@ -29,13 +29,14 @@ export function parseDatabaseConfig(environment = process.env, { readCa = (path)
 
   let ssl = false;
   let expectedIdentity;
-  if (profile === "supabase" || profile === "supabase-auth-staging") {
+  const staging = profile === "supabase-auth-staging" || profile === "supabase-novel-staging";
+  if (profile === "supabase" || staging) {
     const projectRef = environment.SUPABASE_PROJECT_REF;
     const role = environment.SUPABASE_DB_ROLE;
     const approvedHost = environment.SUPABASE_DB_HOST;
     const direct = url.hostname === `db.${projectRef}.supabase.co`;
     const pooler = /^aws-\d+-[a-z0-9-]+\.pooler\.supabase\.com$/.test(url.hostname);
-    if (profile === "supabase-auth-staging" && (projectRef !== "bcttdqldlvqtmepxhxwz"
+    if (staging && (projectRef !== "bcttdqldlvqtmepxhxwz"
       || role !== "novely_auth_staging" || approvedHost !== "aws-1-ap-northeast-1.pooler.supabase.com")) {
       throw new Error("Auth write profile is restricted to the approved Staging target.");
     }
@@ -76,14 +77,14 @@ export function parseDatabaseConfig(environment = process.env, { readCa = (path)
       connectionString: url.toString(),
       ssl,
       max: 5,
-      ...(profile === "supabase-auth-staging" ? { min: 1 } : {}),
+      ...(staging ? { min: 1 } : {}),
       connectionTimeoutMillis: 5_000,
       idleTimeoutMillis: 10_000,
       statement_timeout: 15_000,
       application_name: "novely-backend",
       // Prisma 7 adapter-pg assumes UTC when normalizing timestamptz values.
       // Startup options affect only these sessions, never ALTER DATABASE/SYSTEM.
-      options: profile === "supabase-auth-staging"
+      options: staging
         ? "-c timezone=UTC -c default_transaction_read_only=off -c search_path=pg_catalog,public,pg_temp"
         : profile === "supabase" ? "-c timezone=UTC -c default_transaction_read_only=on" : "-c timezone=UTC",
     }),

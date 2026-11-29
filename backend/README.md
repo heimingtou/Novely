@@ -1,13 +1,14 @@
 # Novely Backend — Foundation, Authentication và User/Profile Read
 
-## BE04.2–BE04.5 — Novel/Chapter (Local)
+## BE04.2–BE04.6 — Novel/Chapter
 
 17 API Novel/Catalog/Writer đã triển khai theo
 [BE04.1](../docs/be04-1-novel-chapter-contract.md), nghiệm thu/giới hạn tại
-[BE04.2–5](../docs/be04-2-to-5-novel-chapter-acceptance.md). Next.js chưa chuyển
-Novel/Chapter sang Express. Chưa enable Staging/Production: role Auth Staging hiện
-có không có các grants/policies mới, admission hiện tại phải giữ fail closed.
-[Proposal BE04.6](../docs/be04-6-novel-chapter-staging-proposal.md) cần review riêng.
+[BE04.2–5 Local](../docs/be04-2-to-5-novel-chapter-acceptance.md) và
+[BE04.6 Staging PG17](../docs/be04-6-novel-chapter-staging-acceptance.md). Role
+novely_auth_staging đã mở đúng delta được duyệt, mode riêng supabase-novel-staging.
+Auth verifier cũ vẫn từ chối union privileges; Production guard không thay đổi.
+Next.js chưa chuyển Novel/Chapter sang Express; BE04.7 browser là gate riêng.
 
 Chạy đúng bộ test Local từ root: `npm.cmd run test:novels --prefix backend`.
 Helper tái sử dụng credential Local đã có, từ chối host cloud, chỉ clone DDL/FK/
@@ -25,12 +26,24 @@ bằng runtime. Mutation không tự retry khi commit/network không rõ kết q
 
 Cover adapter server-only dùng ba biến `SUPABASE_COVER_STORAGE_PROJECT_REF`,
 `SUPABASE_COVER_STORAGE_URL`, `SUPABASE_COVER_STORAGE_SECRET_KEY` riêng; thiếu cấu
-hình trả503, Production bị chặn. Chưa provision covers bucket/credential cloud.
+hình trả503, Production bị chặn. Bucket covers đã provision đúng proposal Staging.
 Old-cover deletion luôn tắt, không có env bật ngầm; ảnh mới chỉ cleanup khi DB work
 thất bại trước COMMIT, unknown commit giữ ảnh để đối soát. Không dùng env Next hoặc
 API server key làm tài khoản PostgreSQL.
 
-Express 5 chạy độc lập với Frontend Next.js ở thư mục gốc, theo kiến trúc Layered Modular Monolith. Foundation cung cấp Prisma, readiness, transaction và cấu hình Supabase chỉ đọc. BE03 Auth/User đã nghiệm thu Local và tích hợp server-side Next trên Staging; BE04 Novel/Chapter mới nghiệm thu Local như phạm vi trên, còn gate Staging/browser riêng.
+Express 5 chạy độc lập với Frontend Next.js ở thư mục gốc, theo kiến trúc Layered Modular Monolith. Foundation cung cấp Prisma, readiness, transaction và cấu hình Supabase chỉ đọc. BE03 Auth/User đã tích hợp server-side Next trên Staging; BE04 Novel/Chapter đã nghiệm thu Local và Staging API, chưa Browser Integration.
+
+Express Staging dùng env ngoài Git, không có password PostgreSQL quản trị:
+
+```powershell
+node --env-file=C:/Novely_Backups/novely-staging-runtime.env backend/src/server.js
+```
+
+Kiểm tra `http://localhost:4000/api/v1/health/ready`. Cold start có thể trả503 trong
+khi TLS/admission đang chạy; chỉ ready khi guard hoàn tất, min1 giữ connection sau
+idle. Không tự khởi động lại Next từ bước activation. Browser Writer cần fixture
+genre ID dương: dữ liệu Staging hiện có chỉ một genre legacy ID âm; không nới
+validation hoặc để lại fixture của lượt nghiệm thu để che giới hạn dữ liệu này.
 
 ## Yêu cầu và chạy local
 
@@ -71,7 +84,7 @@ Node.js tự nạp **backend/.env** bằng `process.loadEnvFile()`. Đường d�
 | `PORT` | `4000` | Số nguyên từ 1 đến 65535 |
 | `AUTH_SECRET` | Không có | Tối thiểu 32 ký tự, server-only; phải trùng Next.js khi dùng chung cookie. Thiếu/sai secret khiến thao tác Auth cần ký/xác minh token trả 500; không tạo tài khoản dở dang. Liveness không phụ thuộc secret |
 | `CORS_ORIGINS` | localhost và 127.0.0.1, cổng 3000/3100 | Danh sách HTTP/HTTPS origin, phân cách bằng dấu phẩy |
-| `DATABASE_PROFILE` | `local` | `local`: baseline 19 bảng; `local-transition`: restore 21 bảng; `supabase`: runtime Foundation chỉ đọc qua TLS |
+| `DATABASE_PROFILE` | `local` | `local`: baseline19; `local-transition`: restore21; `supabase`: Production Foundation read-only; `supabase-auth-staging`: baseline11 policies; `supabase-novel-staging`: union41 policies/134 column privileges, chỉ ref Staging được duyệt |
 | `DATABASE_URL` | Không có; ví dụ trong `.env.example` | Đích phải khớp profile, schema public; không cho SSL/options ghi đè trong URL |
 | `SUPABASE_PROJECT_REF`, `SUPABASE_DB_HOST`, `SUPABASE_DB_ROLE` | Không có | Bắt buộc với Supabase; project/host đã duyệt và role runtime riêng, không dùng tài khoản quản trị |
 | `DATABASE_CA_FILE` | Không có | Đường dẫn tuyệt đối tới CA tin cậy; Supabase bắt buộc xác minh certificate và hostname |
