@@ -3,11 +3,11 @@ import { randomBytes, createHash } from "node:crypto";
 import pg from "pg";
 import { openRestore, restoreConfig } from "../../scripts/lib/restore-target.js";
 
-// Only these three tables/functions are copied, as metadata, from the approved
-// Local restore into a NEW disposable database. The source schema is never changed.
-const tables = ["users", "profiles", "follows"];
+// Auth/write defaults to three tables. Staging prep can opt into novels/reviews.
+// Only metadata is copied into a NEW disposable Local database; never source data.
+const baseTables = ["users", "profiles", "follows"];
 const quote = (value) => '"' + value.replaceAll('"', '""') + '"';
-async function definitions(client) {
+async function definitions(client, tables) {
   const result = [];
   for (const table of tables) {
     const { rows: columns } = await client.query(`SELECT a.attname AS name,format_type(a.atttypid,a.atttypmod) AS type,
@@ -27,9 +27,10 @@ async function definitions(client) {
 }
 const digest = (value) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 
-export async function limitedLocal() {
+export async function limitedLocal({ includeReadTables = false, publicTemp = false } = {}) {
+  const tables = [...baseTables, ...(includeReadTables ? ["novels", "reviews"] : [])];
   const source = await openRestore(); // Rejects Supabase and verifies Local identity first.
-  const metadata = await definitions(source.client), before = digest(metadata);
+  const metadata = await definitions(source.client, tables), before = digest(metadata);
   const suffix = randomBytes(6).toString("hex");
   const database = "novely_be035a_" + suffix, role = "novely_be035a_" + suffix;
   const password = randomBytes(48).toString("base64url");
@@ -40,7 +41,7 @@ export async function limitedLocal() {
     try {
       if (createdDb) await source.client.query(`DROP DATABASE ${quote(database)} WITH (FORCE)`);
       if (createdRole) await source.client.query(`DROP ROLE ${quote(role)}`);
-      assert.equal(digest(await definitions(source.client)), before, "Source business schema changed");
+      assert.equal(digest(await definitions(source.client, tables)), before, "Source business schema changed");
       const { rows: [remaining] } = await source.client.query("SELECT EXISTS(SELECT FROM pg_roles WHERE rolname=$1) AS role,EXISTS(SELECT FROM pg_database WHERE datname=$2) AS database", [role, database]);
       assert.deepEqual(remaining, { role: false, database: false });
     } finally { source.client.release(); await source.pool.end(); }
@@ -56,7 +57,7 @@ export async function limitedLocal() {
     }
     await source.client.query(`CREATE DATABASE ${quote(database)} TEMPLATE template0`); createdDb = true;
     admin = new pg.Pool({ ...restoreConfig().pool, connectionString: adminUrl.toString() });
-    await admin.query(`REVOKE CONNECT,TEMPORARY ON DATABASE ${quote(database)} FROM PUBLIC;
+    await admin.query(`REVOKE CONNECT${publicTemp ? "" : ",TEMPORARY"} ON DATABASE ${quote(database)} FROM PUBLIC;
       GRANT CONNECT ON DATABASE ${quote(database)} TO ${quote(role)};
       REVOKE ALL ON SCHEMA public FROM PUBLIC; GRANT USAGE ON SCHEMA public TO ${quote(role)}`);
     for (const { table, columns } of metadata.tables) {
@@ -100,9 +101,18 @@ export async function limitedLocal() {
       CREATE POLICY follows_insert ON public.follows FOR INSERT TO ${r} WITH CHECK(follower_id=${actor});
       CREATE POLICY follows_delete ON public.follows FOR DELETE TO ${r} USING(follower_id=${actor});
     `);
+    if (includeReadTables) await admin.query(`
+      GRANT SELECT(novel_id,author_id,title,slug,description,cover_url,status,count_chapter,published,updated_at,last_chapter_at) ON public.novels TO ${r};
+      GRANT SELECT(review_id,user_id,novel_id,rating,content,created_at) ON public.reviews TO ${r};
+      ALTER TABLE public.novels ENABLE ROW LEVEL SECURITY; ALTER TABLE public.novels FORCE ROW LEVEL SECURITY;
+      ALTER TABLE public.reviews ENABLE ROW LEVEL SECURITY; ALTER TABLE public.reviews FORCE ROW LEVEL SECURITY;
+      CREATE POLICY novels_backend_read ON public.novels FOR SELECT TO ${r} USING(true);
+      CREATE POLICY reviews_backend_read ON public.reviews FOR SELECT TO ${r} USING(true);
+    `);
     const runtimeUrl = new URL(adminUrl); runtimeUrl.username = role; runtimeUrl.password = password;
     runtime = new pg.Pool({ connectionString: runtimeUrl.toString(), host: "127.0.0.1", max: 3,
-      connectionTimeoutMillis: 5000, statement_timeout: 5000, options: "-c timezone=UTC -c search_path=pg_catalog,public" });
+      connectionTimeoutMillis: 5000, statement_timeout: 5000,
+      options: `-c timezone=UTC -c search_path=pg_catalog,public${publicTemp ? ",pg_temp" : ""}` });
     return { admin, runtime, role, database, close };
   } catch {
     await close(); throw new Error("Limited Local setup failed; credentials and SQL details hidden.");

@@ -175,6 +175,12 @@ còn thiếu, năm adapter Next cần duyệt và đề xuất bcrypt, chưa đ�
 
 ### Health
 
+Chuẩn bị Staging BE03.5b: API keys và PostgreSQL17 đã audit chỉ đọc; bucket avatars
+chưa tồn tại, runtime role/grants/admission mới còn chờ duyệt. Xem
+[phương án Staging](../docs/be03-5b-staging-preparation.md). Chưa bật mode Auth/User
+Staging hoặc sửa Next. `npm.cmd run test:staging-prep --prefix backend` chỉ kiểm chứng
+proposal trên Local cô lập, không thực thi grants/bucket cloud.
+
 `GET /api/v1/health` trả HTTP 200, `Cache-Control: no-store` và:
 
 ```json

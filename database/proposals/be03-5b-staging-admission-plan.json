@@ -1,0 +1,270 @@
+{
+  "status": "DRAFT_REVIEW_ONLY_NOT_IMPLEMENTED",
+  "mode": "supabase-auth-staging",
+  "target": {
+    "projectRef": "bcttdqldlvqtmepxhxwz",
+    "denyProductionRef": "sctbtzvlzrhrhqveceln",
+    "host": "aws-1-ap-northeast-1.pooler.supabase.com",
+    "port": 5432,
+    "database": "postgres",
+    "role": "novely_auth_staging",
+    "postgresMajor": 17,
+    "reviewedVersion": 170012
+  },
+  "connection": {
+    "tlsCertificateAndHostnameVerification": true,
+    "caFile": "D:/prod-ca-2021.crt",
+    "readOnly": false,
+    "searchPath": [
+      "pg_catalog",
+      "public",
+      "pg_temp"
+    ],
+    "timezone": "UTC",
+    "maxPool": 5,
+    "statementTimeoutMs": 15000
+  },
+  "role": {
+    "requireLoginAfterApprovedProvisioning": true,
+    "superuser": false,
+    "bypassRls": false,
+    "createDb": false,
+    "createRole": false,
+    "replication": false,
+    "inherit": false,
+    "memberships": [],
+    "ownsApplicationObjects": false
+  },
+  "inheritedBaseline": {
+    "publicConnect": true,
+    "publicTemp": true,
+    "publicSchemaUsage": true,
+    "publicSchemaCreate": false,
+    "otherApplicationSchemaAccess": false,
+    "revokeGlobalPublicPrivileges": false
+  },
+  "columns": {
+    "users": {
+      "SELECT": [
+        "user_id",
+        "username",
+        "email",
+        "password_hash",
+        "role",
+        "level",
+        "created_at",
+        "count_following",
+        "count_follower"
+      ],
+      "INSERT": [
+        "username",
+        "email",
+        "password_hash"
+      ],
+      "UPDATE": [
+        "username",
+        "email",
+        "updated_at",
+        "count_following",
+        "count_follower"
+      ]
+    },
+    "profiles": {
+      "SELECT": [
+        "user_id",
+        "avatar",
+        "bio",
+        "birthday",
+        "gender",
+        "phone_number",
+        "fb_link"
+      ],
+      "INSERT": [
+        "user_id",
+        "avatar",
+        "bio",
+        "birthday",
+        "gender",
+        "phone_number",
+        "fb_link"
+      ],
+      "UPDATE": [
+        "avatar",
+        "bio",
+        "birthday",
+        "gender",
+        "phone_number",
+        "fb_link"
+      ]
+    },
+    "follows": {
+      "SELECT": [
+        "follower_id",
+        "follow_id",
+        "created_at"
+      ],
+      "INSERT": [
+        "follower_id",
+        "follow_id",
+        "created_at"
+      ],
+      "DELETE": true
+    },
+    "novels": {
+      "SELECT": [
+        "novel_id",
+        "author_id",
+        "title",
+        "slug",
+        "description",
+        "cover_url",
+        "status",
+        "count_chapter",
+        "published",
+        "updated_at",
+        "last_chapter_at"
+      ]
+    },
+    "reviews": {
+      "SELECT": [
+        "review_id",
+        "user_id",
+        "novel_id",
+        "rating",
+        "content",
+        "created_at"
+      ]
+    }
+  },
+  "denyUnexpectedTableOrColumnPrivileges": true,
+  "sequencePrivileges": [],
+  "requireRlsOnFiveTables": true,
+  "expectedRuntimePolicyCount": 11,
+  "reviewedPublicFunctions": [
+    {
+      "name": "novely_sync_chapter_content",
+      "args": "",
+      "owner": "postgres",
+      "securityDefiner": false,
+      "returnType": "trigger",
+      "definitionSha256": "1d8913c4ec618e334908eafe269bfa8e7cbf38c08cf7b8705b42721d50be1170"
+    },
+    {
+      "name": "novely_sync_legacy_content",
+      "args": "",
+      "owner": "postgres",
+      "securityDefiner": false,
+      "returnType": "trigger",
+      "definitionSha256": "33aaafe55d8a67f7d6b1aa73ef580b7d41fd81048db80a4a5a287610ca7b705a"
+    },
+    {
+      "name": "recalc_counters",
+      "args": "",
+      "owner": "postgres",
+      "securityDefiner": false,
+      "returnType": "void",
+      "definitionSha256": "5bb34ab4f2889ca4eb3604ac53406b644b6505a3a33735555c8d1382b3649e18"
+    },
+    {
+      "name": "rls_auto_enable",
+      "args": "",
+      "owner": "postgres",
+      "securityDefiner": true,
+      "returnType": "event_trigger",
+      "definitionSha256": "b21d88816c445d14cef5032c3cd4abaebc1db2001fcb3435022ab6b496182ca4"
+    },
+    {
+      "name": "set_updated_at",
+      "args": "",
+      "owner": "postgres",
+      "securityDefiner": false,
+      "returnType": "trigger",
+      "definitionSha256": "e010f2b6be1ca949cc7b87276cee1edd2e4e81f06a6cb4b37febfae5067bdf1c"
+    },
+    {
+      "name": "trg_chapter_likes_count",
+      "args": "",
+      "owner": "postgres",
+      "securityDefiner": false,
+      "returnType": "trigger",
+      "definitionSha256": "b5be0c9f9865c8f8e652527e42551a4beb22ceff7f0bac4c0e14160c1107ab18"
+    },
+    {
+      "name": "trg_comments_count",
+      "args": "",
+      "owner": "postgres",
+      "securityDefiner": false,
+      "returnType": "trigger",
+      "definitionSha256": "156ce106993b72e3090634b244a3864ff12326911c867d78c5cc2df0027ec629"
+    },
+    {
+      "name": "trg_follows_count",
+      "args": "",
+      "owner": "postgres",
+      "securityDefiner": false,
+      "returnType": "trigger",
+      "definitionSha256": "1817c4cf7752d04a046e021cea6256f27e78dd8015add28541a1400e59bc0638"
+    },
+    {
+      "name": "trg_novel_likes_count",
+      "args": "",
+      "owner": "postgres",
+      "securityDefiner": false,
+      "returnType": "trigger",
+      "definitionSha256": "200dfddd36c8d64f12df3737fadfadf898ff273328c01b6f805b29524335c451"
+    }
+  ],
+  "approvedDefinerEventTrigger": {
+    "function": "public.rls_auto_enable()",
+    "bodySha256": "325ae266d9b166715ef5230ceaf7ff9d523e483cf5610dfb9779ab3f183f4af9",
+    "definitionSha256": "b21d88816c445d14cef5032c3cd4abaebc1db2001fcb3435022ab6b496182ca4",
+    "owner": "postgres",
+    "searchPath": [
+      "pg_catalog"
+    ],
+    "binding": {
+      "name": "ensure_rls",
+      "tags": [
+        "CREATE TABLE",
+        "CREATE TABLE AS",
+        "SELECT INTO"
+      ],
+      "event": "ddl_command_end",
+      "schema": "public",
+      "enabled": "O",
+      "function": "rls_auto_enable"
+    }
+  },
+  "productionFoundationGuard": "UNCHANGED; existing supabase profile remains read-only genres and must not use this draft mode",
+  "activationGates": [
+    "Explicit grants/RLS and Storage approval",
+    "Fresh PG17 metadata audit",
+    "Credential provisioning outside Git",
+    "Restricted LOGIN PG17 allow/deny and HTTP tests",
+    "Separate implementation/tests of Staging-only admission branch",
+    "Frontend adapter approval before browser test"
+  ],
+  "transitionTables": [
+    "bookshelves",
+    "chapter_contents",
+    "chapter_likes",
+    "chapters",
+    "comments",
+    "follows",
+    "forum_category",
+    "forum_comment",
+    "forum_post",
+    "forum_reaction",
+    "forum_report",
+    "genres",
+    "interact_novel",
+    "interact_novel_day",
+    "novel_genres",
+    "novel_likes",
+    "novels",
+    "profiles",
+    "reading_progress",
+    "reviews",
+    "users"
+  ]
+}

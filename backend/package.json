@@ -13,6 +13,7 @@
     "test:user-read": "node --test user-tests/user-profile-read.test.js",
     "test:user-write": "node --test user-tests/user-profile-write.test.js",
     "test:integration-prep": "node --test --test-concurrency=1 integration-prep-tests/*.test.js",
+    "test:staging-prep": "node --test staging-prep-tests/*.test.js",
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
     "test": "node --test tests/*.test.js",

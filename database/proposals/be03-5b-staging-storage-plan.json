@@ -1,0 +1,36 @@
+{
+  "status": "DRAFT_REVIEW_ONLY_NOT_APPLIED",
+  "projectRef": "bcttdqldlvqtmepxhxwz",
+  "observed": {
+    "storageApiAuthenticated": true,
+    "bucketCount": 0,
+    "avatarsExists": false
+  },
+  "proposedRequest": {
+    "method": "POST",
+    "url": "https://bcttdqldlvqtmepxhxwz.supabase.co/storage/v1/bucket",
+    "body": {
+      "id": "avatars",
+      "name": "avatars",
+      "public": true,
+      "file_size_limit": 2097152,
+      "allowed_mime_types": [
+        "image/png",
+        "image/jpeg",
+        "image/webp"
+      ]
+    }
+  },
+  "serverOnlyKeyVariable": "SUPABASE_STORAGE_SECRET_KEY",
+  "applicationBodyLimitBytes": 3145728,
+  "uploadUpsert": false,
+  "deleteOldAfterCommit": false,
+  "constraints": [
+    "Explicit approval before bucket creation",
+    "Never upsert/replace an existing bucket without re-audit",
+    "No new anon INSERT/UPDATE/DELETE/list policy",
+    "No SQL access to storage schema for PostgreSQL runtime role",
+    "No covers bucket added in Auth/User scope",
+    "Synthetic avatar smoke only after separate authorization; no Production objects"
+  ]
+}
