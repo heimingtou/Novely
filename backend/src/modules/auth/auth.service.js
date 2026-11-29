@@ -10,7 +10,9 @@ const dto = (user, expiresAt) => ({
 
 // Only structured, whitelisted constraint metadata; never inspect SQL/error.message.
 export function duplicateField(error) {
-  if (error?.code !== "P2002") return null;
+  const cause = error?.meta?.driverAdapterError?.cause;
+  if (error?.code !== "P2002" && !(error?.code === "P2010"
+    && [error.meta?.code, cause?.originalCode].includes("23505"))) return null;
   const target = error.meta?.target;
   const constraint = error.meta?.driverAdapterError?.cause?.constraint;
   const candidates = [target, constraint?.fields, constraint?.index];

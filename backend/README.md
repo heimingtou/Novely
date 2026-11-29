@@ -1,6 +1,6 @@
 # Novely Backend — Foundation, Authentication và User/Profile Read
 
-Express 5 chạy độc lập với Frontend Next.js ở thư mục gốc, theo kiến trúc Layered Modular Monolith. Foundation cung cấp Prisma, readiness, transaction và cấu hình Supabase chỉ đọc. BE03.2–BE03.4 cung cấp Auth, User/Profile Read và Profile/Follow Write trên Local. Avatar được kiểm thử với adapter giả lập; adapter Storage thật chưa cấu hình. Frontend chưa chuyển sang Express.
+Express 5 chạy độc lập với Frontend Next.js ở thư mục gốc, theo kiến trúc Layered Modular Monolith. Foundation cung cấp Prisma, readiness, transaction và cấu hình Supabase chỉ đọc. BE03.2–BE03.4 cung cấp Auth/User trên Local; BE03.5a bổ sung native Storage adapter và kiểm chứng role giới hạn/RLS trên Local cô lập. Frontend chưa chuyển sang Express; browser/Staging integration còn gate cấu hình và phê duyệt riêng.
 
 ## Yêu cầu và chạy local
 
@@ -127,14 +127,23 @@ Profile là PUT: field tùy chọn bỏ trống được lưu null, không phả
 Profile body tối đa 3 MiB kể cả multipart overhead/chunked, avatar tối đa 2 MiB,
 PNG/JPEG/WebP theo magic bytes. Dùng Node native Request.formData sau khi giới hạn
 buffer; các endpoint khác giữ JSON limit 100 KB. User/profile cập nhật atomic;
-row locks phối hợp avatar và follow, trigger hiện có tự cập nhật counters.
+profile khóa row của actor; follow dùng advisory locks theo thứ tự ID và row lock actor,
+không mở UPDATE policy cho user khác để khóa target. Trigger hiện có tự cập nhật counters.
+Actor context đặt transaction-local từ user DB đã xác minh, được reset khi commit/rollback.
 
 `createApp({avatarStorage})` nhận adapter `upload({bucket,key,bytes,contentType})`
 trả canonical public URL và `removeOwned(url,actorId)` kiểm tra đúng project/bucket/
 actor UUID trước khi xóa. Upload phải upsert:false, không tái sử dụng key.
-**Chưa nối adapter Storage thật:** mặc định upload trả 503 STORAGE_UNAVAILABLE;
-JSON/multipart không có avatar vẫn hoạt động trên Local. Không tự nạp credential
-Supabase/Storage production. Adapter thật và quyền Storage cần review riêng.
+Adapter Supabase native fetch đã được nối qua config server-only vào `createApp()`/
+startup. Thiếu bất kỳ setting Storage nào thì upload trả 503 STORAGE_UNAVAILABLE;
+JSON/multipart không có avatar vẫn hoạt động. Cấu hình trong `.env.example` yêu cầu
+canonical Staging origin/ref và modern sb_secret key; từ chối project Production đã biết.
+Chỉ gửi key ở apikey, không Bearer; không redirect, không retry, timeout 10 giây,
+không trả provider error payload. Không tự nạp env/credential Frontend hoặc Production.
+
+`SUPABASE_STORAGE_DELETE_OLD` mặc định không bật: giữ ảnh cũ khi luồng Next chưa cutover.
+Chỉ đặt `exclusive-writers` sau review phối hợp tất cả writer. Rollback chắc chắn vẫn
+dọn ảnh mới. Kiểm thử adapter dùng HTTP intercept, chưa gọi Storage cloud thật.
 
 Chỉ dọn ảnh mới khi công việc transaction thất bại trước bước commit; chỉ dọn ảnh
 cũ sau commit thành công. COMMIT_OUTCOME_UNKNOWN trả 503: giữ ảnh và đọc lại hồ sơ/
@@ -144,6 +153,25 @@ Cleanup lỗi không đảo ngược commit, có log an toàn để đối soát
 Kiểm thử: `npm.cmd run test:user-write --prefix backend`. Bộ read và write chọn
 file riêng, không tự chạy lẫn nhau. Xem [báo cáo BE03.4](../docs/be03-4-user-profile-write-acceptance.md)
 về concurrency, quyền DB/RLS và các gate trước tích hợp.
+
+### Chuẩn bị tích hợp (BE03.5a)
+
+`npm.cmd run test:integration-prep --prefix backend` kiểm tra native Storage bằng HTTP
+intercept và role LOGIN giới hạn trong database Local tạm `novely_be035a_<random>`.
+Chỉ admin setup/cleanup có quyền quản trị; DML/HTTP/row lock/RLS chạy với role thật
+NOSUPERUSER/NOBYPASSRLS, không ownership/membership. Metadata users/profiles/follows
+và trigger invoker được copy từ Local restore, không copy dữ liệu hay sửa schema nguồn.
+Role/database tạm được xóa sau test. Script yêu cầu credential Local có CREATEROLE/
+CREATEDB để setup, không yêu cầu hoặc nhận credential Production.
+
+RLS test chặn sửa user/profile/follow người khác, role/hash/counters trái phép và DDL;
+đăng ký dùng INSERT ba cột qua Prisma raw parameterized để không xin INSERT role/counters.
+Đây là bằng chứng Local cho ba bảng Auth/write, chưa là migration/RLS Staging hoặc
+kiểm chứng toàn bộ SELECT novels/reviews dưới role hạn chế.
+
+Env Next đã cung cấp hiện trỏ Production; chưa được dùng cho browser test. Báo cáo
+[BE03.5a](../docs/be03-5a-auth-user-integration-acceptance.md) ghi credential Staging
+còn thiếu, năm adapter Next cần duyệt và đề xuất bcrypt, chưa đổi validation.
 
 ### Health
 

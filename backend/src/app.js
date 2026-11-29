@@ -5,6 +5,7 @@ import { createErrorHandler } from "./middlewares/error-handler.js";
 import { notFound } from "./middlewares/not-found.js";
 import { createApiRouter } from "./routes.js";
 import { configureJsonSerialization } from "./shared/http/json.js";
+import { createSupabaseAvatarStorage } from "./modules/users/supabase-avatar-storage.js";
 
 // Creating the app never opens a port or connects to a database.
 export function createApp({ config = loadConfig(), logger = console, getClient, readinessTimeoutMs, avatarStorage } = {}) {
@@ -18,7 +19,8 @@ export function createApp({ config = loadConfig(), logger = console, getClient, 
     if (request.method === "PUT" && /^\/api\/v1\/users\/me\/profile\/?$/i.test(request.path)) return next();
     return jsonBody(request, response, next);
   });
-  app.use("/api/v1", createApiRouter({ getClient, readinessTimeoutMs, config, avatarStorage, logger }));
+  const storage = avatarStorage ?? createSupabaseAvatarStorage(config.avatarStorage);
+  app.use("/api/v1", createApiRouter({ getClient, readinessTimeoutMs, config, avatarStorage: storage, logger }));
   app.use(notFound);
   app.use(createErrorHandler(logger));
   return app;

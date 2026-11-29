@@ -1,5 +1,6 @@
 import { getPrisma } from "../../database/prisma.js";
 import { createTransactionRunner } from "../../database/transaction.js";
+import { setActorContext } from "../../database/actor-context.js";
 
 const sessionSelection = {
   userId: true, username: true, role: true, profile: { select: { avatar: true } },
@@ -17,10 +18,12 @@ export function createAuthRepository({ getClient = getPrisma } = {}) {
     register(data, createSession) {
       return withTransaction(async (tx) => {
         // Explicit whitelist; role remains the database reader default.
-        const user = await tx.user.create({
-          data: { username: data.username, email: data.email, passwordHash: data.passwordHash },
-          select: { userId: true, username: true, role: true },
-        });
+        // Prisma create materializes static PSL defaults into the INSERT column list.
+        // Keep DB-owned role/counters out of both the statement and required grants.
+        const [user] = await tx.$queryRaw`INSERT INTO public.users(username,email,password_hash)
+          VALUES(${data.username},${data.email},${data.passwordHash})
+          RETURNING user_id AS "userId",username,role`;
+        await setActorContext(tx, user.userId);
         const profile = await tx.profile.create({ data: { userId: user.userId }, select: { avatar: true } });
         // Signing errors also abort registration. No cookie is sent until commit succeeds.
         return createSession({ ...user, profile });

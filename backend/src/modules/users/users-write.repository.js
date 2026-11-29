@@ -1,6 +1,19 @@
+import { setActorContext } from "../../database/actor-context.js";
+
 // All methods receive the same Prisma transaction; no independent pool/query here.
 export const usersWriteRepository = Object.freeze({
-  lockUsers(tx, actorId, targetId = actorId) {
+  async lockUsers(tx, actorId, targetId = actorId) {
+    await setActorContext(tx, actorId);
+    if (actorId !== targetId) {
+      // UPDATE RLS also filters SELECT FOR UPDATE. Ordered advisory locks serialize
+      // toggles without allowing direct UPDATE of another user's business columns.
+      for (const id of [actorId, targetId].sort((a, b) => a - b)) {
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(3505,${id})::text`;
+      }
+      const own = await tx.$queryRaw`SELECT user_id FROM public.users WHERE user_id=${actorId} FOR UPDATE`;
+      const target = await tx.user.findUnique({ where: { userId: targetId }, select: { userId: true } });
+      return [...own, ...(target ? [{ user_id: target.userId }] : [])];
+    }
     return tx.$queryRaw`SELECT user_id FROM public.users
       WHERE user_id IN (${actorId},${targetId}) ORDER BY user_id FOR UPDATE`;
   },

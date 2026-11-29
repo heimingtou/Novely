@@ -152,7 +152,7 @@ test("BE03.2 HTTP Authentication against approved Local transition database", { 
     });
     await t.test("profile constraint failure rolls back actual Prisma registration transaction", async (context) => {
       const broken = { $transaction: (work, options) => prisma.$transaction((tx) => work({
-        user: tx.user, profile: { create: async (input) => {
+        user: tx.user, $queryRaw: tx.$queryRaw.bind(tx), profile: { create: async (input) => {
           // Real PostgreSQL primary-key violation after BOTH inserts have succeeded.
           // No schema change or permanent fault injector is needed.
           await tx.profile.create(input);

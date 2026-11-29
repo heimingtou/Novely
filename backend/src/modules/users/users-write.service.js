@@ -55,7 +55,7 @@ export function createUsersWriteService({ getClient = getPrisma, avatarStorage =
       }
       // UUIDs are never reused or accepted from the client. A later writer can only
       // preserve this image or replace it with another fresh UUID under the same lock.
-      if (uploaded && oldAvatar && uploaded !== oldAvatar) await removeOwned(oldAvatar, actor.id);
+      if (uploaded && oldAvatar && uploaded !== oldAvatar && avatarStorage.deleteOldAfterCommit !== false) await removeOwned(oldAvatar, actor.id);
       return { ok: true, message: "Cập nhật hồ sơ thành công!" };
     },
     async toggleFollow(actor, rawTarget) {
@@ -80,6 +80,7 @@ export function createUsersWriteService({ getClient = getPrisma, avatarStorage =
       } catch (error) {
         if (callbackSucceeded) throw new ApiError(503, "COMMIT_OUTCOME_UNKNOWN", "Chưa xác định được kết quả theo dõi. Hãy tải lại hồ sơ trước khi thử lại.");
         if (["P2002", "P2034"].includes(error?.code)) throw new ApiError(409, "FOLLOW_CONFLICT", "Thao tác theo dõi bị xung đột, hãy tải lại hồ sơ.");
+        if (error?.code === "P2003") throw new ApiError(404, "NOT_FOUND", "Người dùng không tồn tại.");
         throw error;
       }
     },
