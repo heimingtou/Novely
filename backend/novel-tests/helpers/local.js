@@ -33,8 +33,8 @@ export async function novelLocal() {
     try{await c.query("BEGIN");await c.query(sql.replaceAll("__NOVELY_BE04_ROLE__",r));await c.query("COMMIT");}
     catch(error){await c.query("ROLLBACK");throw error;}finally{c.release();}
   }
-  async function serve({ client = prisma, storage, libraryPrivacy = false } = {}) {
-    const server = createApp({ config: {...config,libraryPrivacy}, getClient: async () => client, coverStorage: storage, logger: { error() {} } }).listen(0,"127.0.0.1");
+  async function serve({ client = prisma, storage, libraryPrivacy = false, socialEnabled = false } = {}) {
+    const server = createApp({ config: {...config,libraryPrivacy,socialEnabled}, getClient: async () => client, coverStorage: storage, logger: { error() {} } }).listen(0,"127.0.0.1");
     servers.push(server); await once(server,"listening");
     return async (path,{ method="GET",cookie,body,headers={},raw }={}) => {
       const response = await fetch(`http://127.0.0.1:${server.address().port}/api/v1/${path}`, {

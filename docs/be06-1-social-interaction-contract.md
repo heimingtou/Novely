@@ -1,6 +1,6 @@
 # BE06.1 — Đặc tả đề xuất Social & Interaction
 
-Ngày 30/11/2026, branch `feature/library-reading`. **Chỉ khảo sát và đặc tả để
+Ngày 30/11/2026, branch `feature/social-interaction`. **Chỉ khảo sát và đặc tả để
 review; chưa triển khai hoặc nghiệm thu API BE06.** Đầu lượt Git chỉ có
 `Microsoft/` untracked; giữ nguyên. Không đọc env/secret, kết nối cloud/DB,
 chạy test hoặc thay source/schema/quyền trong lượt này.
