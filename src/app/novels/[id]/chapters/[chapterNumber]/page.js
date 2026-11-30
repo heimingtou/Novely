@@ -17,6 +17,6 @@ export default async function ChapterPage({ params }) {
   const { id, chapterNumber } = await params;
   const data = await getReaderData(id, chapterNumber);
   if (!data) notFound();
-  const { novel, chapter } = data;
-  return <ReadingPage key={`${novel.id}-${chapter.number}`} novel={novel} chapter={chapter} />;
+  const { novel, chapter, novelId, chapterId, chapterIds } = data;
+  return <ReadingPage key={`${novel.id}-${chapter.number}`} novel={novel} chapter={chapter} novelId={novelId} chapterId={chapterId} chapterIds={chapterIds} />;
 }

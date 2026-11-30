@@ -11,10 +11,10 @@ import { updateLocalStorageState } from "@/lib/useLocalStorageState";
 
 const EMPTY = [];
 
-function ChapterClippings({ novelId, chapter, currentChapter, onJump, onClose }) {
+function ChapterClippings({ novelId, storagePrefix, chapterId, chapter, currentChapter, onJump, onClose }) {
   const { t, locale } = useI18n();
   const validate = useCallback((value) => normalizeAnnotations(value, chapter.paragraphs), [chapter.paragraphs]);
-  const [clippings, setClippings] = useReaderStorage(`novely:v1:${novelId}:chapter:${chapter.number}:annotations`, EMPTY, validate);
+  const [clippings, setClippings] = useReaderStorage(`${storagePrefix}:chapter:${chapterId}:annotations`, EMPTY, validate);
   const [notice, setNotice] = useState("");
   return (
     <section className="reader-clipping-chapter" aria-label={t("Clipping chương {0}", [chapter.number])}>
@@ -42,7 +42,7 @@ function ChapterClippings({ novelId, chapter, currentChapter, onJump, onClose })
   );
 }
 
-export default function ReaderClippings({ novel, currentChapter, onJump, onClose }) {
+export default function ReaderClippings({ novel, storagePrefix, chapterIds, currentChapter, onJump, onClose }) {
   const { t, locale } = useI18n();
   const dialogRef = useRef(null);
   const [notice, setNotice] = useState("");
@@ -63,14 +63,14 @@ export default function ReaderClippings({ novel, currentChapter, onJump, onClose
       <div className="reader-clippings-clear">
         <button type="button" className="reader-button" onClick={() => {
           for (const chapter of novel.chapters) {
-            updateLocalStorageState(`novely:v1:${novel.id}:chapter:${chapter.number}:annotations`, EMPTY, EMPTY, (value) => normalizeAnnotations(value, chapter.paragraphs));
+            updateLocalStorageState(`${storagePrefix}:chapter:${chapterIds[chapter.number]}:annotations`, EMPTY, EMPTY, (value) => normalizeAnnotations(value, chapter.paragraphs));
           }
           setNotice(t("Đã xóa tất cả clipping, highlight và ghi chú của truyện này."));
         }}><Trash2 size={16} /> {t("Xóa tất cả")}</button>
         <p className="reader-caption">{t("Xóa highlight và ghi chú trong mọi chương của truyện này.")}</p>
       </div>
       <p className="reader-caption" role="status">{t(notice)}</p>
-      {novel.chapters.map((chapter) => <ChapterClippings key={chapter.number} novelId={novel.id} chapter={chapter} currentChapter={currentChapter} onJump={onJump} onClose={close} />)}
+      {novel.chapters.map((chapter) => <ChapterClippings key={chapter.number} novelId={novel.id} storagePrefix={storagePrefix} chapterId={chapterIds[chapter.number]} chapter={chapter} currentChapter={currentChapter} onJump={onJump} onClose={close} />)}
     </dialog>
   );
 }

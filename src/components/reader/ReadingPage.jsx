@@ -7,7 +7,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSiteTheme } from "@/components/theme/SiteTheme";
 import { ArrowLeft, Bookmark, BookmarkCheck, BookOpen, Check, Highlighter, Settings2, X } from "lucide-react";
 import { DEFAULT_SETTINGS, READER_FONTS, normalizeAnnotations, normalizeBookmarks, normalizePosition, normalizeSettings, readingPercent, textSegments } from "@/lib/reader-model.mjs";
-import { useReaderStorage } from "./useReaderStorage";
+import { useReaderStorage, useCloudReading } from "./useReaderStorage";
+import { useSession } from "@/components/auth/SessionProvider";
+import { readingPrefix, guestHistoryKey, normalizeGuestHistory } from "@/lib/reading-sync.mjs";
+import { updateLocalStorageState } from "@/lib/useLocalStorageState";
 import ChapterNavigation from "./ChapterNavigation";
 import ReaderSettings from "./ReaderSettings";
 import ReaderSpeech from "./ReaderSpeech";
@@ -45,13 +48,20 @@ function readingAnchor() {
   return Math.max(Math.min(160, window.innerHeight * 0.25), toolbarHeight + navigationHeight + (speech ? speech.offsetHeight : 0) + 16);
 }
 
-export default function ReadingPage({ novel, chapter }) {
+export default function ReadingPage(props) {
+  const { user } = useSession();
+  return <AccountReading key={`${user?.id ?? 'guest'}:${props.novelId}:${props.chapterId}`} {...props} accountId={user?.id ?? null} />;
+}
+function AccountReading({ novel, chapter, novelId, chapterId, chapterIds, accountId }) {
   const { t, locale } = useI18n();
   const { theme: siteTheme } = useSiteTheme();
   const settingsFallback = useMemo(() => ({ ...DEFAULT_SETTINGS, theme: siteTheme === "dark" ? "dark" : "sepia" }), [siteTheme]);
   const chapterIndex = novel.chapters.findIndex((item) => item.number === chapter.number);
-  const prefix = `novely:v1:${novel.id}`;
-  const chapterKey = `${prefix}:chapter:${chapter.number}`;
+  const prefix = readingPrefix(accountId, novelId);
+  const chapterKey = `${prefix}:chapter:${chapterId}`;
+  const discussionKey = `novely:v1:${novel.id}:chapter:${chapter.number}`;
+  const cloud = useCloudReading(accountId, novelId);
+  const { queue: queueCloud, flush: flushCloud, paused: cloudPaused } = cloud;
   const validatePosition = useCallback((value) => normalizePosition(value, novel.chapters), [novel.chapters]);
   const validateBookmarks = useCallback((value) => normalizeBookmarks(value, chapter.paragraphs), [chapter.paragraphs]);
   const validateAnnotations = useCallback((value) => normalizeAnnotations(value, chapter.paragraphs), [chapter.paragraphs]);
@@ -70,6 +80,8 @@ export default function ReadingPage({ novel, chapter }) {
   const readerRef = useRef(null);
   const restored = useRef(false);
   const latestPosition = useRef(null);
+  const latestMeasured = useRef(null);
+  const readingIntent = useRef(false);
   const reflowPosition = useRef(null);
   const settingsButton = useRef(null);
   const words = chapter.paragraphs.reduce((total, paragraph) => total + paragraph.text.split(/\s+/).length, 0);
@@ -97,7 +109,7 @@ export default function ReadingPage({ novel, chapter }) {
   }, []);
 
   useEffect(() => {
-    if (!ready || restored.current) return;
+    if (!ready || !cloud.ready || restored.current) return;
     let canceled = false;
     let frame;
     // Đợi font và bố cục của route mới trước khi khôi phục vị trí.
@@ -111,27 +123,38 @@ export default function ReadingPage({ novel, chapter }) {
           scrollToPosition({ paragraphId: hashParagraph.id, fraction: 0 });
           window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
         }
-        else if (savedPosition?.chapterNumber === chapter.number) scrollToPosition(savedPosition);
+        else if (accountId != null && cloud.progress?.chapterId === chapterId && cloud.progress.canResume) {
+          window.scrollTo({ top: Math.max(0, Math.min(cloud.progress.scrollPosition, document.documentElement.scrollHeight - window.innerHeight)), behavior: "instant" });
+        }
+        else if (accountId == null && savedPosition?.chapterNumber === chapter.number) scrollToPosition(savedPosition);
         restored.current = true;
         window.dispatchEvent(new Event("scroll"));
       });
     });
     return () => { canceled = true; cancelAnimationFrame(frame); };
-  }, [ready, savedPosition, chapter, scrollToPosition]);
+  }, [ready, cloud.ready, cloud.progress, accountId, chapterId, savedPosition, chapter, scrollToPosition]);
 
   useEffect(() => {
     if (!ready) return;
     let frame = 0;
     let timer;
     function save() {
-      if (!latestPosition.current || !restored.current) return;
+      if (!latestPosition.current || !restored.current || cloudPaused) return;
       savePosition(latestPosition.current);
       saveLastPosition(latestPosition.current);
+      if (accountId == null) {
+        const row = { id: novelId, slug: novel.id, title: novel.title, author: novel.author, cover: novel.coverImage,
+          category: novel.tags.join(", "), currentChapter: chapter.number, totalChapters: novel.chapters.length,
+          progress: latestPosition.current.percent, lastReadAt: new Date().toISOString(), detailHref: `/novels/${novel.id}`,
+          resumeHref: `/novels/${novel.id}/chapters/${chapter.number}` };
+        updateLocalStorageState(guestHistoryKey, current => [row, ...current.filter(item => item.id !== novelId)], EMPTY, normalizeGuestHistory);
+      } else if (readingIntent.current && latestMeasured.current) queueCloud(latestMeasured.current);
     }
     function measure() {
       frame = 0;
       if (!restored.current || !articleRef.current) return;
       const elements = [...articleRef.current.querySelectorAll("[data-reader-paragraph]")];
+      if (!elements.length) return;
       const anchor = readingAnchor();
       let index = elements.findIndex((element) => element.getBoundingClientRect().bottom > anchor);
       if (index === -1) index = elements.length - 1;
@@ -139,16 +162,19 @@ export default function ReadingPage({ novel, chapter }) {
       const fraction = Math.min(1, Math.max(0, (anchor - rect.top) / Math.max(1, rect.height)));
       const percent = readingPercent(index, fraction, elements.length);
       latestPosition.current = { chapterNumber: chapter.number, paragraphId: chapter.paragraphs[index].id, fraction, percent };
+      latestMeasured.current = { chapterId, progress: Math.min(1, Math.max(0, (index + fraction) / elements.length)), scrollPosition: Math.min(2147483647, Math.max(0, Math.round(window.scrollY))) };
       setLocation((current) => current.index === index && current.percent === percent ? current : { index, percent });
       clearTimeout(timer);
       timer = setTimeout(save, 250);
     }
     function schedule() { if (!frame) frame = requestAnimationFrame(measure); }
-    function flush() { measure(); clearTimeout(timer); save(); }
+    function flush() { measure(); clearTimeout(timer); save(); if (readingIntent.current) flushCloud(); }
+    function intent(event) { if (event.isTrusted && restored.current) readingIntent.current = true; }
     function onVisibility() { if (document.visibilityState === "hidden") flush(); }
     window.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("resize", schedule);
     window.addEventListener("pagehide", flush);
+    for (const name of ["wheel", "touchmove", "keydown", "pointerdown"]) window.addEventListener(name, intent, { passive: true });
     document.addEventListener("visibilitychange", onVisibility);
     schedule();
     return () => {
@@ -158,9 +184,10 @@ export default function ReadingPage({ novel, chapter }) {
       window.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);
       window.removeEventListener("pagehide", flush);
+      for (const name of ["wheel", "touchmove", "keydown", "pointerdown"]) window.removeEventListener(name, intent);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [ready, chapter, savePosition, saveLastPosition]);
+  }, [ready, chapter, novel, novelId, chapterId, accountId, savePosition, saveLastPosition, queueCloud, flushCloud, cloudPaused]);
 
   useEffect(() => {
     if (!reflowPosition.current) return;
@@ -282,15 +309,15 @@ export default function ReadingPage({ novel, chapter }) {
           <div className="reader-end" aria-label={t("Hết chương")}><span />✦<span /></div>
         </article>
 
-        <p className="reader-notice" role="status">{t(notice)}</p>
+        <p className="reader-notice" role="status">{t(cloud.error || (cloud.paused ? "Tiến độ đã thay đổi. Hãy tải lại trang để đồng bộ." : notice))}</p>
         <ChapterNavigation novelId={novel.id} chapters={novel.chapters} currentChapter={chapter.number} previous={novel.chapters[chapterIndex - 1]} next={novel.chapters[chapterIndex + 1]} label={t("Điều hướng cuối chương")} />
         {chapterIndex === novel.chapters.length - 1 && <p className="reader-last-chapter">{t("Bạn đã đến chương mới nhất. Hẹn gặp lại ở câu chuyện tiếp theo.")}</p>}
         <div id="reader-notebook"><ReaderNotebook paragraphs={chapter.paragraphs} bookmarks={bookmarks} annotations={annotations} onJump={jumpToParagraph} onBookmark={toggleBookmark} onAnnotations={setAnnotations} /></div>
-        <ReaderDiscussion key={chapterKey} storageKey={chapterKey} />
+        <ReaderDiscussion key={discussionKey} storageKey={discussionKey} />
       </div>
 
       {settings.showProgress && <ReaderProgress percent={location.percent} />}
-      {clippingsOpen && <ReaderClippings novel={novel} currentChapter={chapter.number} onJump={jumpToParagraph} onClose={() => setClippingsOpen(false)} />}
+      {clippingsOpen && <ReaderClippings novel={novel} storagePrefix={prefix} chapterIds={chapterIds} currentChapter={chapter.number} onJump={jumpToParagraph} onClose={() => setClippingsOpen(false)} />}
 
       {selection && <section className="reader-selection-panel reader-panel" aria-label={t("Tô sáng và ghi chú văn bản đã chọn")}>
         <div className="reader-section-heading"><strong><Highlighter size={17} /> {t("Highlight đoạn văn")}</strong><button type="button" className="reader-icon-button" aria-label={t("Đóng văn bản đã chọn")} onClick={() => setSelection(null)}><X size={18} /></button></div>

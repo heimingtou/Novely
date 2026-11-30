@@ -1,5 +1,17 @@
 // Khóa là nhãn gốc để giữ bản dịch và quy tắc biên tập trong một nơi.
 export const english = {
+  "Dữ liệu local trên thiết bị này": "Local reading data on this device",
+  "Dữ liệu thư viện tài khoản": "Account library data",
+  "Bạn có chắc muốn xóa lịch sử?": "Clear your reading history?",
+  "Khám phá truyện": "Explore stories",
+  "Khám phá truyện để bắt đầu đọc.": "Explore stories to start reading.",
+  "Hãy lưu lại các bộ tiểu thuyết yêu thích.": "Save your favorite stories.",
+  "Tiến độ chương {0}": "Chapter {0} progress",
+  "Tiến độ đã thay đổi. Hãy tải lại trang để đồng bộ.": "Reading progress changed. Reload to sync.",
+  "Không truy vấn được tiến độ. Hãy tải lại trang.": "Unable to load reading progress. Reload the page.",
+  "Tiến độ đã thay đổi trên phiên khác. Hãy tải lại trước khi lưu.": "Progress changed in another session. Reload before saving.",
+  "Tài khoản đã thay đổi. Hãy tải lại trang.": "The account changed. Reload the page.",
+  "Chưa xác định được kết quả. Hãy tải lại trang trước khi thử lại.": "The result is uncertain. Reload before trying again.",
   "Chào mừng trở lại": "Welcome back",
   "Tạo tài khoản mới": "Create a new account",
   "Đăng nhập để tiếp tục hành trình đọc và sáng tác tiểu thuyết.": "Sign in to continue reading and writing novels.",

@@ -3,7 +3,7 @@ import { cache } from "react";
 import { authUserRequest } from "@/server/backend-auth-user";
 import { ApiError } from "@/server/http";
 import { toCard, toParagraphs } from "@/server/presenters";
-import { getChapter } from "./chapters";
+import { getChapter, listChapters } from "./chapters";
 import { listNovels } from "./novels";
 import { listGenres } from "./genres";
 
@@ -49,5 +49,8 @@ export const getReaderData = cache(async (idOrSlug, chapterNumber) => {
     throw error;
   }
   const summary = novel.chapters.find((item) => item.number === chapter.chapter_number);
-  return { novel, chapter: { ...summary, paragraphs: toParagraphs(chapter.content) } };
+  const chapters = await listChapters(idOrSlug);
+  return { novel, chapter: { ...summary, paragraphs: toParagraphs(chapter.content) },
+    novelId: chapter.novel.novel_id, chapterId: chapter.chapter_id,
+    chapterIds: Object.fromEntries(chapters.map(item => [item.chapter_number, item.chapter_id])) };
 });
