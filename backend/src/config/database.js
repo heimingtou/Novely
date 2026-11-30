@@ -77,7 +77,7 @@ export function parseDatabaseConfig(environment = process.env, { readCa = (path)
       connectionString: url.toString(),
       ssl,
       max: 5,
-      ...(staging ? { min: 1 } : {}),
+      ...(staging ? { min: 5 } : {}),
       connectionTimeoutMillis: 5_000,
       idleTimeoutMillis: 10_000,
       statement_timeout: 15_000,

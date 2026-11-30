@@ -12,7 +12,7 @@ const environment = { DATABASE_PROFILE: "supabase-novel-staging",
 const parse = (changes = {}) => parseDatabaseConfig({ ...environment, ...changes }, { readCa: () => rootCertificates[0] });
 test("Novel Staging mode pins project/role/TLS; Auth and Production retain separate admission", () => {
   const config = parse();
-  assert.equal(config.pool.ssl.rejectUnauthorized, true); assert.equal(config.pool.min, 1);
+  assert.equal(config.pool.ssl.rejectUnauthorized, true); assert.equal(config.pool.min, 5);
   assert.match(config.pool.options, /read_only=off/); assert.match(config.pool.options, /search_path=pg_catalog,public,pg_temp/);
   assert.equal(parse({ DATABASE_PROFILE: "supabase-auth-staging" }).profile, "supabase-auth-staging");
   assert.match(parse({ DATABASE_PROFILE: "supabase" }).pool.options, /read_only=on/);
