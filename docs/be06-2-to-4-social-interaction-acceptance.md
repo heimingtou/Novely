@@ -1,5 +1,62 @@
 # BE06.2–BE06.4 — Social & Interaction Local acceptance
 
+## Bổ sung BE06.4 Security Final Check — 30/11/2026
+
+**PASS Local, chưa cloud activation.** Review đã chấp thuận path tương thích legacy;
+gate mới bắt buộc trước Staging là toàn bộ `public` phải tin cậy, không chỉ runtime.
+
+- `verify-social-privileges.js` nay kiểm PUBLIC schema ACL (kể cả default ACL),
+  effective CREATE của mọi role thường, runtime và các tên `anon`, `authenticated`,
+  `service_role`, `authenticator`. NOLOGIN/NOINHERIT/BYPASSRLS không là tiêu chí trust.
+- Kiểm `pg_has_role(...,'USAGE')` và `'SET'` tới **mọi** role có effective CREATE,
+  bao gồm membership nhiều cấp; thêm từ chối đường ADMIN OPTION có thể cấp lại
+  membership. Test chứng minh NOINHERIT có effective CREATE=false nhưng SET=true
+  vẫn bị từ chối. Không suy trust từ membership tới owner như guard EXECUTE cũ.
+- Trust chỉ dành reviewed function owners trong manifest, `supabase_admin`,
+  virtual `pg_database_owner`, và superusers vốn có quyền quản trị. Runtime và
+  bốn application-facing names luôn bị kiểm như untrusted dù có trong owner list
+  hoặc mang thuộc tính admin. Ordinary DB owner/member vào trusted owner có
+  CREATE cũng bị từ chối. Không tự REVOKE bất kỳ quyền platform nào.
+
+Audit resolve: workflow truy cập business tables bằng schema-qualified names;
+counter triggers legacy không có SET path riêng nên kế thừa path của definer.
+`pg_catalog` đứng đầu cho builtin types/functions/operators, `public` chứa bảng
+thật trước `pg_temp`. Temp schema chỉ tham gia resolve relations/types, không
+resolve function/operator. Không được diễn giải pg_catalog-first là đủ an toàn
+nếu public còn untrusted CREATE: overload/resolution vẫn cần trusted-schema gate.
+Nguồn chính thức: [PostgreSQL17 search_path](https://www.postgresql.org/docs/17/runtime-config-client.html),
+[schemas](https://www.postgresql.org/docs/17/ddl-schemas.html),
+[USAGE/SET/MEMBER semantics](https://www.postgresql.org/docs/17/functions-info.html).
+
+Test mới `backend/social-tests/schema-trust.test.js` dùng restricted LOGIN thật:
+PUBLIC/runtime/arbitrary NOLOGIN CREATE, inheritance, SET-only, ADMIN-only; role
+tên app được tạo disposable nếu chưa có, không sửa platform role tồn tại. Kiểm
+trusted owner hợp lệ PASS trước khi thêm đường capability rồi FAIL, gỡ đúng
+test grant thì PASS lại. Verifier luôn chạy dưới runtime, admin chỉ dựng/tamper
+fixture trong database Local dùng một lần.
+
+Temp test sử dụng PUBLIC TEMP như baseline Staging trong clone Local riêng; tạo
+temp novels/chapters với counters777, temp now()/operator+, đặt caller path
+`pg_temp,public,pg_catalog` để chắc chắn có shadow thực. Gọi qualified workflow
+trên cùng connection: counter public tăng đúng1, temp counters vẫn777; comment
+timestamp không dùng temp now1900, soft-delete giảm active counter về0. Không
+thay trigger hoặc tăng quyền runtime lên public CREATE để test PASS.
+
+Kết quả: **85/85 PASS**, gồm20 Social tests (tính cả parent suites) và65 regression
+Library/Novel liên quan. Lệnh:
+
+```powershell
+node --test --test-concurrency=1 backend/social-tests/*.test.js backend/library-tests/*.test.js backend/novel-tests/*.test.js
+```
+
+Scoped lint, syntax và diff-check PASS. Cleanup drop đúng aux roles/test DB/LOGIN,
+giữ source metadata; không cloud/credential mới. Thay đổi lượt final check:
+verifier hiện có, test mới, helper novelLocal thêm tùy chọn publicTemp mặc địnhfalse,
+báo cáo này và proposal Staging. Không đổi access SQL/recovery/function hashes,
+manifest/policies hoặc17 API. Không có blocker Local; trusted-role/CREATE thực
+tế trên PG17 vẫn phải audit tại preflight Staging. Nếu FAIL, dừng và báo role/path,
+không tự sửa quyền platform hoặc nới verifier.
+
 Ngày 30/11/2026, branch `feature/social-interaction`. **PASS phạm vi Local và
 chuẩn bị security candidate** theo quyết định đã duyệt sau BE06.1. Chưa activation
 Staging, chưa browser integration hoặc nghiệm thu toàn bộ BE06. Không kết nối

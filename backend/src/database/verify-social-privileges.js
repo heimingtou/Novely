@@ -10,5 +10,21 @@ export async function verifySocialPrivileges(client,expected,runtimeRole){
   const {rows:[leak]}=await client.query(`SELECT EXISTS(SELECT FROM pg_roles r JOIN pg_proc p ON p.oid=$1::regprocedure WHERE r.rolname<>$2 AND r.oid<>p.proowner AND has_function_privilege(r.oid,p.oid,'EXECUTE') AND (r.rolname IN ('anon','authenticated','service_role','authenticator') OR (NOT r.rolsuper AND NOT pg_has_role(r.oid,p.proowner,'USAGE')))) AS bad`,[f.signature,runtimeRole]);
   if(leak.bad)fail();
  }
- const {rows:[schema]}=await client.query("SELECT has_schema_privilege($1,'public','CREATE') AS writable",[runtimeRole]);if(schema.writable)fail();
+ // public is in the definer path because legacy INVOKER triggers use bare
+ // relation names. Trust only reviewed owners/platform administrators, never
+ // infer trust from NOLOGIN, NOINHERIT, BYPASSRLS or an owner membership.
+ const {rows:[schema]}=await client.query(`WITH untrusted AS (
+  SELECT r.oid FROM pg_roles r WHERE
+   r.rolname=ANY(ARRAY[$1::text,'anon','authenticated','service_role','authenticator'])
+   OR (NOT r.rolsuper AND NOT (r.rolname=ANY($2::text[])))
+ ) SELECT
+  EXISTS(SELECT FROM pg_namespace n,LATERAL aclexplode(COALESCE(n.nspacl,acldefault('n',n.nspowner))) a
+   WHERE n.nspname='public' AND a.grantee=0 AND a.privilege_type='CREATE') AS public_create,
+  EXISTS(SELECT FROM untrusted u CROSS JOIN pg_roles target
+   WHERE has_schema_privilege(target.oid,'public','CREATE')
+    AND (u.oid=target.oid OR pg_has_role(u.oid,target.oid,'USAGE')
+     OR pg_has_role(u.oid,target.oid,'SET') OR pg_has_role(u.oid,target.oid,'MEMBER WITH ADMIN OPTION'))) AS unsafe_path,
+  EXISTS(SELECT FROM pg_roles WHERE rolname=$1) AS runtime_exists`,
+ [runtimeRole,[...new Set([...expected.map(f=>f.owner),'supabase_admin','pg_database_owner'])]]);
+ if(!schema?.runtime_exists||schema.public_create||schema.unsafe_path)fail();
 }

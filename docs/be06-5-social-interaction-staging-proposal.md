@@ -28,6 +28,23 @@ Không đổi trigger/search_path của mode cũ. Nếu không duyệt path này
 
 ## Preflight và apply có kiểm soát
 
+**Gate public-schema trust bổ sung sau Security Final Check (Local85/85 PASS):**
+chạy verifier cập nhật dưới restricted LOGIN trước enablement. Audit PUBLIC ACL,
+runtime, anon/authenticated/service_role/authenticator và tất cả role thường về
+effective CREATE(public), cả inheritance, SET ROLE tới role có CREATE và ADMIN
+OPTION liên quan. Không miễn kiểm vì NOLOGIN/NOINHERIT hoặc vì role là member owner.
+Chỉ reviewed owners, superusers/platform administration (`supabase_admin`, virtual
+`pg_database_owner`) là trust roots; app-facing names/runtime luôn untrusted.
+Nếu untrusted có capability path, **dừng activation, capture metadata role/path,
+trình phương án riêng**; không tự REVOKE quyền platform hay bỏ qua failure.
+
+Audit name resolution phải bao gồm nested legacy INVOKER triggers. Local đã kiểm
+caller pg_temp-first cùng bảng temp/function/operator trùng tên: workflows vẫn
+ghi public, không chạm temp. Giữ thứ tự cố định `pg_catalog,public,pg_temp` và
+function hashes đã review; public tin cậy là điều kiện bắt buộc. Không coi test
+Local là bằng chứng quyền platform PG17 đã PASS. Xem
+[final check](be06-2-to-4-social-interaction-acceptance.md) để biết test và nguồn PG17.
+
 1. Dùng credential Staging ngoài Git hiện có **khi được duyệt**; không yêu cầu
    lại nếu còn dùng được. Pin host/ref/role/TLS/PG17, không dùng API key làm DB password.
 2. Admission Library baseline thật PASS:21 tables,44 policies,156 column rights,

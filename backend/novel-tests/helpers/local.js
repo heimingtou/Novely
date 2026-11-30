@@ -9,8 +9,8 @@ import { createSessionTokens } from "../../src/modules/auth/token.js";
 import { readFile } from "node:fs/promises";
 
 export const origin = "http://localhost:3000";
-export async function novelLocal() {
-  const env = await limitedLocal({ includeNovelTables: true, includeReadTables: true });
+export async function novelLocal({publicTemp = false} = {}) {
+  const env = await limitedLocal({ includeNovelTables: true, includeReadTables: true, publicTemp });
   const r = '"' + env.role + '"';
   const {rows:allTables}=await env.admin.query("SELECT tablename FROM pg_tables WHERE schemaname='public'");
   if(allTables.length!==21)throw new Error("Expected full 21-table Local transition clone.");
