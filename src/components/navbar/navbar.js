@@ -115,7 +115,9 @@ export default function Navbar({ genres = [] }) {
                   ? <Link href={authHref} className="btn-avt flex items-center" onClick={() => setOpen(false)}><LogIn /><span>{t("Đăng nhập")}</span></Link>
                   : <button type="button" className="btn-avt"><ShoppingCartPlus /><span>{t("Mua gói Vip")}</span></button>}
               </div>
-              {login && <button type="button" className="btn-avt" disabled={loggingOut} onClick={async () => { setOpen(false); await logout(); }}><LogOut /><span>{t("Đăng xuất")}</span></button>}
+              {login &&<Link href="/">
+                <button type="button" className="btn-avt" disabled={loggingOut} onClick={async () => { setOpen(false); await logout(); }}><LogOut/><span>{t("Đăng xuất")}</span></button>
+              </Link> }
             </div>}
           </div>
         </div>
