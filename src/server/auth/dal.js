@@ -2,8 +2,8 @@ import "server-only";
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { createAdminClient } from "@/lib/supabase/admin";
-import { ApiError, assertNoDbError } from "@/server/http";
+import { authUserRequest } from "@/server/backend-auth-user";
+import { ApiError } from "@/server/http";
 import { SESSION_COOKIE, verifySessionToken } from "./token";
 
 // Data Access Layer cho xác thực: MỌI kiểm tra quyền phía server đi qua đây.
@@ -19,20 +19,7 @@ export const getSession = cache(async () => {
 export const getCurrentUser = cache(async () => {
   const session = await getSession();
   if (!session) return null;
-  const { data, error } = await createAdminClient()
-    .from("users")
-    .select("user_id, username, role, profile:profiles(avatar)")
-    .eq("user_id", session.userId)
-    .maybeSingle();
-  assertNoDbError(error);
-  if (!data) return null;
-  return {
-    id: data.user_id,
-    username: data.username,
-    role: data.role,
-    avatar: data.profile?.avatar ?? null,
-    expiresAt: session.expiresAt,
-  };
+  return authUserRequest("/auth/me");
 });
 
 // Dùng trong Server Component/Page: chưa đăng nhập thì chuyển sang /auth rồi quay lại `next`.

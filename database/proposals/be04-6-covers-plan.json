@@ -1,0 +1,32 @@
+{
+  "status": "PROPOSAL_ONLY_NOT_APPLIED",
+  "projectRef": "bcttdqldlvqtmepxhxwz",
+  "denyProductionRef": "sctbtzvlzrhrhqveceln",
+  "bucket": "covers",
+  "public": true,
+  "fileSizeLimit": 768000,
+  "allowedMimeTypes": ["image/png", "image/jpeg", "image/webp"],
+  "key": "<verified-actor-int32>/<server-generated-UUID-v4>.<png|jpg|webp>",
+  "upsert": false,
+  "anonymousWrite": false,
+  "serverOnly": true,
+  "oldCoverDeletion": false,
+  "maxMultipartRequestBytes": 3145728,
+  "requiredEnvironmentNames": [
+    "SUPABASE_COVER_STORAGE_PROJECT_REF",
+    "SUPABASE_COVER_STORAGE_URL",
+    "SUPABASE_COVER_STORAGE_SECRET_KEY"
+  ],
+  "preconditions": [
+    "Fresh API target and bucket metadata audit without exposing server key",
+    "Stop on existing bucket with unreviewed configuration; do not overwrite",
+    "Do not change avatars bucket or anonymous/authenticated object-write policies",
+    "Explicit BE04.6 approval before cloud provision or synthetic upload"
+  ],
+  "rollback": [
+    "Disable covers enablement and stop accepting new uploads",
+    "Reconcile uncertain DB/upload outcomes before deleting any object",
+    "Delete only run-created synthetic UUID objects whose actor/key are recorded",
+    "Remove newly created bucket only if proven owned by this apply and empty"
+  ]
+}
