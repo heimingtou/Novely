@@ -3,8 +3,8 @@ import { createNovelsRepository } from "./novels.repository.js";
 import { createNovelsService } from "./novels.service.js";
 import { listInput, positiveId } from "./novel-input.js";
 
-export function createNovelReadRouter({ getClient } = {}) {
-  const router = Router(), service = createNovelsService({ repository: createNovelsRepository({ getClient }) });
+export function createNovelReadRouter({ getClient, config = {} } = {}) {
+  const router = Router(), service = createNovelsService({ repository: createNovelsRepository({ getClient, libraryPrivacy: config.libraryPrivacy }) });
   router.use((_request,response,next) => { response.set("Cache-Control","no-store"); next(); });
   router.get("/genres", async (_request,response) => response.json({ data: await service.genres() }));
   router.get("/novels", async (request,response) => response.json(await service.list(listInput(request.query))));

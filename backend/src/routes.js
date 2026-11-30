@@ -4,6 +4,7 @@ import { createAuthRouter } from "./modules/auth/auth.routes.js";
 import { createUsersRouter } from "./modules/users/users.routes.js";
 import { createNovelReadRouter } from "./modules/novels/novels.routes.js";
 import { createWriterRouter } from "./modules/novels/writer.routes.js";
+import { createLibraryRouter } from "./modules/library/library.routes.js";
 
 export function createApiRouter(dependencies = {}) {
   const router = Router();
@@ -12,6 +13,9 @@ export function createApiRouter(dependencies = {}) {
   router.use("/users", createUsersRouter(dependencies));
   router.use(createNovelReadRouter(dependencies));
   router.use("/writer",createWriterRouter(dependencies));
+  // Mount on a path guard so unrelated public routes retain their guest behavior.
+  const library = createLibraryRouter(dependencies);
+  router.use((request, response, next) => /^\/(library|reading)(\/|$)/.test(request.path) ? library(request, response, next) : next());
   return router;
 }
 

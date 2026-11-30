@@ -1,7 +1,8 @@
 import { getPrisma } from "../../database/prisma.js";
+import { setActorContext } from "../../database/actor-context.js";
 
 const chapterFields = "chapter_id,chapter_number,title,status,published_at,word_count,count_view,count_like,count_comment";
-export function createWriterRepository({ getClient = getPrisma } = {}) {
+export function createWriterRepository({ getClient = getPrisma, libraryPrivacy = false } = {}) {
   return {
     async novel(novelId) {
       const rows = await (await getClient()).$queryRaw`SELECT novel_id,author_id,title,slug,description,cover_url,status,published,count_chapter
@@ -25,13 +26,16 @@ export function createWriterRepository({ getClient = getPrisma } = {}) {
       const rows=await (await getClient()).$queryRaw`SELECT chapter_id,chapter_number,title,status,content FROM public.chapters WHERE novel_id=${novelId} AND chapter_id=${chapterId}`;
       return rows[0]??null;
     },
-    async statistics(novelId,firstDay) {
+    async statistics(novelId,firstDay,actorId) {
       const db=await getClient();
       const [chapters,stats,daily,[{readers}]]=await Promise.all([
         db.$queryRawUnsafe(`SELECT ${chapterFields} FROM public.chapters WHERE novel_id=$1 AND status='published' ORDER BY chapter_number LIMIT 30`,novelId),
         db.$queryRaw`SELECT view,under_eighteen,eighteen_to_thirty_five,over_thirty_five,age_unknown,male,female,gender_other FROM public.interact_novel WHERE novel_id=${novelId}`,
         db.$queryRaw`SELECT to_char(day,'YYYY-MM-DD') AS day,count_view,count_like FROM public.interact_novel_day WHERE novel_id=${novelId} AND day>=${firstDay}::date`,
-        db.$queryRaw`SELECT count(*)::int AS readers FROM public.reading_progress WHERE novel_id=${novelId}`,
+        libraryPrivacy ? db.$transaction(async tx => {
+          await setActorContext(tx,actorId);
+          return tx.$queryRaw`SELECT public.novely_be05_reader_count(${novelId}::integer) AS readers`;
+        }) : db.$queryRaw`SELECT count(*)::int AS readers FROM public.reading_progress WHERE novel_id=${novelId}`,
       ]);
       const comments=await db.$queryRaw`SELECT created_at FROM public.comments WHERE chapter_id IN
         (SELECT chapter_id FROM public.chapters WHERE novel_id=${novelId} AND status='published' ORDER BY chapter_number LIMIT 30)
