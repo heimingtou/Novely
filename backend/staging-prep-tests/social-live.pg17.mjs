@@ -13,15 +13,27 @@ import {verifySocialStaging} from '../src/database/verify-social-staging.js';
 import {verifySocialPrivileges} from '../src/database/verify-social-privileges.js';
 import {createApp} from '../src/app.js';
 import {createSessionTokens} from '../src/modules/auth/token.js';
-import {createAdmittedPool,bindAdmission} from '../src/database/admitted-pool.js';
+import {createAdmittedPool,bindAdmission,ACQUISITION_MAX_WAIT_MS} from '../src/database/admitted-pool.js';
+import {createHealthRepository} from '../src/modules/health/health.repository.js';
+import {createReadinessService} from '../src/modules/health/health.service.js';
 import {createSupabaseCoverStorage} from '../src/modules/novels/cover-storage.js';
 import {createSupabaseAvatarStorage} from '../src/modules/users/supabase-avatar-storage.js';
 assert.equal(process.env.NOVELY_SOCIAL_STAGING_APPROVED,'bcttdqldlvqtmepxhxwz');
+// Compile extracted assertion blocks before loading credentials or opening sockets.
+const CompileAsync=Object.getPrototypeOf(async function(){}).constructor;
+{
+ const source=readFileSync('backend/social-tests/social.test.js','utf8'),start=source.indexOf('  const a=await e.user('),end=source.indexOf('  const functions=',start);
+ const selected=sections('backend/social-tests/social.test.js').filter(s=>!s.includes("t.test('definer exact")&&!s.includes("t.test('rollback and unknown")&&!s.includes("t.test('exact controlled recovery"));
+ assert.equal(selected.length,8);new CompileAsync('e','t','assert','ids',source.slice(start,end)+'\n'+selected.join('\n'));
+ const shadow=sections('backend/social-tests/schema-trust.test.js').find(s=>s.includes("t.test('temp tables/functions/operators"));assert.ok(shadow);new CompileAsync('e','t','assert',shadow.slice(0,shadow.lastIndexOf('\n  });')+7));
+ const regression=readFileSync('backend/staging-prep-tests/library-live.pg17.mjs','utf8'),rstart=regression.indexOf("await t.test('BE03 avatar/follow"),rend=regression.indexOf('\n  receipt.passed=true;',rstart);assert.ok(rstart>0&&rend>rstart);new CompileAsync('e','t','assert','prefix','settings','config',regression.slice(rstart,rend));
+ if(process.argv.includes('--compile-only')){console.log('PASS extracted Social/temp/Auth-Writer assertions compile without cloud');process.exit(0);}
+}
 const settings=loadStaging(),dbConfig=parseDatabaseConfig({...settings.runtime,DATABASE_PROFILE:'supabase-social-staging'}),config=loadConfig({...settings.runtime,DATABASE_PROFILE:'supabase-social-staging'});
-const directory='backend/.local/social-staging',prefix='be065'+randomBytes(6).toString('hex'),servers=[],objects=[],ids=[];
+const directory='backend/.local/social-staging-retest',prefix='be065b'+randomBytes(6).toString('hex'),servers=[],objects=[],ids=[];
 mkdirSync(directory,{recursive:true});const before=JSON.parse(readFileSync(directory+'/preflight.json','utf8'));
 assert.equal(JSON.parse(readFileSync(directory+'/apply.json','utf8')).result,'PASS');
-const receipt={projectRef:dbConfig.expectedIdentity.projectRef,prefix,checks:[],passed:false,cleanup:false,ids,objects};
+const receipt={projectRef:dbConfig.expectedIdentity.projectRef,prefix,checks:[],passed:false,cleanup:false,ids,objects,admissionTimes:[],acquisitionTimes:[]};
 const save=()=>writeFileSync(directory+'/live.json',JSON.stringify(receipt,null,2));save();
 const admin=await openStagingAdmin(settings);let prisma,admissions=0,stage='runtime-admission';
 const logger={error(_label,diagnostic){
@@ -29,7 +41,13 @@ const logger={error(_label,diagnostic){
  const sqlState=/^[0-9A-Z]{5}$/.test(diagnostic?.sqlState)?diagnostic.sqlState:null;
  if(prismaCode||sqlState){(receipt.diagnostics??=[]).push({stage,prismaCode,sqlState});save();}
 }};
-const state=createAdmittedPool(pg.Pool,dbConfig.pool,async c=>{await verifySocialStaging(c,dbConfig);admissions++;});
+const state=createAdmittedPool(pg.Pool,dbConfig.pool,async c=>{const start=Date.now();try{await verifySocialStaging(c,dbConfig);admissions++;}finally{receipt.admissionTimes.push({phase:stage,durationMs:Date.now()-start});save();}});
+const initialize=state.initialize.bind(state);
+state.initialize=async()=>{const start=Date.now();try{return await initialize();}catch(error){
+ (receipt.poolFailures??=[]).push({phase:stage,durationMs:Date.now()-start,
+  reason:error.message==='Database pool admission incomplete'?'ADMISSION_INCOMPLETE':'POOL_INITIALIZATION_FAILED',
+  prismaCode:/^P\d{4}$/.test(error.code)?error.code:null,sqlState:/^[0-9A-Z]{5}$/.test(error.code)?error.code:null});save();throw error;
+}};
 const pool=state.pool;pool.on('error',()=>{});
 const tokens=createSessionTokens({secret:config.authSecret}),origin='http://localhost:3000';
 const e={admin,runtime:pool,role:'novely_auth_staging'};
@@ -46,9 +64,22 @@ function sections(path){const s=readFileSync(path,'utf8'),starts=[...s.matchAll(
 async function fingerprint(){const result={};await admin.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');try{for(const table of Object.keys(before.rows)){assert.match(table,/^[a-z_]+$/);result[table]=(await admin.query(`SELECT count(*)::int AS count,md5(COALESCE(string_agg(md5(row_to_json(t)::text),'' ORDER BY md5(row_to_json(t)::text)),'')) AS hash FROM public.${table} t`)).rows[0];}}finally{await admin.query('ROLLBACK');}return result;}
 try{
  await state.initialize();
- prisma=new PrismaClient({adapter:new PrismaPg(pool,{schema:'public',disposeExternalPool:false}),log:[],errorFormat:'minimal'});e.prisma=prisma;
+ const actual=new PrismaClient({adapter:new PrismaPg(pool,{schema:'public',disposeExternalPool:false}),log:[],errorFormat:'minimal',transactionOptions:{maxWait:ACQUISITION_MAX_WAIT_MS,timeout:5000}});
+ prisma=new Proxy(actual,{get(target,key){if(key==='$transaction')return(work,options)=>{const start=Date.now();return target.$transaction(typeof work==='function'?async tx=>{receipt.acquisitionTimes.push({phase:stage,durationMs:Date.now()-start});return work(tx);}:work,options);};const value=Reflect.get(target,key,target);return typeof value==='function'?value.bind(target):value;}});e.prisma=prisma;
  bindAdmission(prisma,state);
  await t.test('independent runtime PG17 Social admission and unchanged baseline data',async()=>{assert.deepEqual(await fingerprint(),before.rows);});
+ await t.test('five concurrent transactions, idle retention and replacement full admission/readiness',async()=>{
+  assert.equal(pool.totalCount,5);assert.equal((await admin.query("SELECT count(*)::int n FROM pg_stat_activity WHERE usename='novely_auth_staging'")).rows[0].n,5);
+  const run=()=>prisma.$transaction(tx=>tx.$queryRaw`SELECT 1 AS n`);
+  assert.ok((await Promise.all(Array.from({length:5},run))).every(r=>r[0].n===1));
+  await new Promise(resolve=>setTimeout(resolve,10500));assert.equal(pool.totalCount,5);
+  const health=createHealthRepository({getClient:async()=>prisma});assert.equal(await health.checkConnection(),true);
+  const prior=admissions,c=await pool.connect();c.release(new Error('Synthetic test socket replacement'));
+  assert.equal(state.ready(),false);assert.equal(await health.checkConnection(),false);
+  const ready=createReadinessService({repository:health});assert.equal(await ready.check(),false);
+  await state.initialize();assert.equal(admissions,prior+1);assert.equal(state.ready(),true);assert.equal(await health.checkConnection(),true);
+  assert.ok((await Promise.all(Array.from({length:5},run))).every(r=>r[0].n===1));
+ });
  const source=readFileSync('backend/social-tests/social.test.js','utf8'),start=source.indexOf('  const a=await e.user('),end=source.indexOf('  const functions=',start);
  const selected=sections('backend/social-tests/social.test.js').filter(s=>!s.includes("t.test('definer exact")&&!s.includes("t.test('rollback and unknown")&&!s.includes("t.test('exact controlled recovery"));
  assert.equal(selected.length,8);

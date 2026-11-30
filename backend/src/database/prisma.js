@@ -35,9 +35,11 @@ async function createRuntime() {
       ...(state ? { transactionOptions: { maxWait: ACQUISITION_MAX_WAIT_MS, timeout: 5_000 } } : {}) });
     if (state) bindAdmission(prisma, state);
     return { pool, prisma, state };
-  } catch {
+  } catch (cause) {
     await pool.end();
-    throw new Error("Không khởi tạo được Prisma Client; kiểm tra generation và cấu hình database.");
+    const error = new Error("Không khởi tạo được Prisma Client; kiểm tra generation và cấu hình database.", {cause});
+    if (state) error.code = 'DATABASE_ADMISSION_FAILED';
+    throw error;
   }
 }
 
