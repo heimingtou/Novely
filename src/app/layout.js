@@ -8,6 +8,7 @@ import { getServerI18n, getServerLocale } from "@/lib/i18n/server";
 import { listGenres } from "@/server/services/genres";
 import { getCurrentUser } from "@/server/auth/dal";
 import { SessionProvider } from "@/components/auth/SessionProvider";
+import Chatbot from "@/components/chatbot/chatbot";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -50,7 +51,9 @@ export default async function RootLayout({ children }) {
           <SessionProvider user={user}>
             <ThemeManager />
             <Navbar genres={genres} />
-            <main className="min-h-full flex flex-col mt-[5rem]">{children}</main>
+            <main className="min-h-full flex flex-col mt-[5rem]">{children}
+              <Chatbot/>
+            </main>
             <SiteFooter />
           </SessionProvider>
         </LocaleProvider>
