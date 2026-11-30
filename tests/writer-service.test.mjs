@@ -116,7 +116,8 @@ test("catalog missing/database mapping, genre lookup and stable paragraph IDs",a
  if(path.endsWith("/broken"))return response({code:"DATABASE_ERROR",message:"Synthetic database error"},503);
  if(path.endsWith("/genres"))return response([{genre_id:5,slug:"staging-novely-fantasy",name:"[STAGING] Novely Fantasy"}]);
  if(path.includes("/catalog/"))return response({id:"synthetic",chapters:[{number:1,title:"First"}]});
- if(path.endsWith("/chapters/1"))return response({chapter_number:1,content:"First paragraph\n\nSecond paragraph",prev_chapter:null,next_chapter:2});
+ if(path.endsWith("/chapters/1"))return response({chapter_id:901,novel:{novel_id:91},chapter_number:1,content:"First paragraph\n\nSecond paragraph",prev_chapter:null,next_chapter:2});
+ if(path.endsWith("/chapters"))return response([{chapter_id:901,chapter_number:1}]);
  return response([{slug:"synthetic",title:"Synthetic",genres:[]}],200,{total:1});
  });
  assert.equal(await catalog.getNovelDetail("missing"),null);assert.equal(await catalog.getReaderData("synthetic",0),null);assert.equal(await catalog.getReaderData("synthetic",9),null);

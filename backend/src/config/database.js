@@ -7,7 +7,7 @@ const ADMIN_ROLES = new Set(["postgres", "supabase_admin", "authenticator", "ano
 
 export function parseDatabaseConfig(environment = process.env, { readCa = (path) => readFileSync(path, "utf8") } = {}) {
   const profile = environment.DATABASE_PROFILE ?? "local";
-  if (!["local", "local-transition", "supabase", "supabase-auth-staging", "supabase-novel-staging"].includes(profile)) {
+  if (!["local", "local-transition", "supabase", "supabase-auth-staging", "supabase-novel-staging", "supabase-library-staging"].includes(profile)) {
     throw new Error("DATABASE_PROFILE phải là local, local-transition hoặc supabase.");
   }
   const value = environment.DATABASE_URL;
@@ -29,7 +29,7 @@ export function parseDatabaseConfig(environment = process.env, { readCa = (path)
 
   let ssl = false;
   let expectedIdentity;
-  const staging = profile === "supabase-auth-staging" || profile === "supabase-novel-staging";
+  const staging = ["supabase-auth-staging", "supabase-novel-staging", "supabase-library-staging"].includes(profile);
   if (profile === "supabase" || staging) {
     const projectRef = environment.SUPABASE_PROJECT_REF;
     const role = environment.SUPABASE_DB_ROLE;

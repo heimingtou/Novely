@@ -11,7 +11,7 @@ import { readNovelInput,readChapterInput } from "./novel-write-input.js";
 
 export function createWriterRouter({getClient,config={},coverStorage,logger}={}) {
   const router=Router(),auth=createAuthService({repository:createAuthRepository({getClient}),tokens:createSessionTokens({secret:config.authSecret})});
-  const service=createWriterReadService({repository:createWriterRepository({getClient})});
+  const service=createWriterReadService({repository:createWriterRepository({getClient,libraryPrivacy:config.libraryPrivacy})});
   const write=createWriterWriteService({getClient,coverStorage,logger});
   router.use((_request,response,next)=>{response.set("Cache-Control","no-store");next();});
   async function actorFor(request) {

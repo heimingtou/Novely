@@ -17,7 +17,7 @@ const orders = { latest: "n.last_chapter_at DESC NULLS LAST", newest: "n.created
   popular: "n.count_like DESC NULLS LAST", title: "n.title ASC NULLS LAST" };
 export const summaryFields = "chapter_id,chapter_number,title,word_count,count_view,count_like,count_comment,published_at";
 
-export function createNovelsRepository({ getClient = getPrisma } = {}) {
+export function createNovelsRepository({ getClient = getPrisma, libraryPrivacy = false } = {}) {
   return {
     async genres() { return (await getClient()).$queryRaw`SELECT genre_id,name,slug FROM public.genres ORDER BY name,genre_id`; },
     async list(input) {
@@ -37,7 +37,7 @@ export function createNovelsRepository({ getClient = getPrisma } = {}) {
     async home() {
       return (await getClient()).$queryRawUnsafe(`SELECT ${fields},${genres()},
         COALESCE((SELECT jsonb_agg(jsonb_build_object('rating',r.rating) ORDER BY r.review_id) FROM public.reviews r WHERE r.novel_id=n.novel_id),'[]'::jsonb) AS reviews,
-        (SELECT count(*)::int FROM public.bookshelves b WHERE b.novel_id=n.novel_id) AS bookshelf_count
+        ${libraryPrivacy ? "public.novely_be05_bookshelf_count(n.novel_id)" : "(SELECT count(*)::int FROM public.bookshelves b WHERE b.novel_id=n.novel_id)"} AS bookshelf_count
         FROM public.novels n WHERE n.published=true ORDER BY n.last_chapter_at DESC NULLS LAST,n.novel_id ASC LIMIT 300`);
     },
     async chapters(novelId) {

@@ -33,7 +33,7 @@ export function createWriterReadService({repository,now=()=>Date.now()}) {
     },
     async statistics(actor,id) {
       const n=await owned(actor,id),days=Array.from({length:7},(_,i)=>new Date(now()-(6-i)*864e5).toISOString().slice(0,10));
-      const {chapters,stats,daily,readers,comments}=await repository.statistics(n.novel_id,days[0]);
+      const {chapters,stats,daily,readers,comments}=await repository.statistics(n.novel_id,days[0],actor.id);
       const byDay=new Map(daily.map(d=>[d.day,d])),counts=new Map();
       for(const row of comments){const day=row.created_at.toISOString().slice(0,10);counts.set(day,(counts.get(day)??0)+1);}
       return {title:n.title,img:n.cover_url||FALLBACK_COVER,readers,views:number(stats.view??0),chapters:n.count_chapter,

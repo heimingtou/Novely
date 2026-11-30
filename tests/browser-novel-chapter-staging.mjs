@@ -4,10 +4,10 @@ import assert from 'node:assert/strict';
 import { chromium, expect } from '@playwright/test';
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
-import { loadStaging, openStagingAdmin, stagingRef } from '../backend/staging-prep-tests/helpers/novel-target.js';
+import { loadStaging, openStagingAdmin, stagingRef } from './helpers/library-staging-env.mjs';
 
 const settings = loadStaging();
-assert.equal(settings.environment.DATABASE_PROFILE, 'supabase-novel-staging');
+assert.equal(settings.environment.DATABASE_PROFILE, 'supabase-library-staging');
 for (const kind of ['SUPABASE_STORAGE', 'SUPABASE_COVER_STORAGE']) {
   assert.equal(settings.environment[kind + '_PROJECT_REF'], stagingRef);
   assert.equal(settings.environment[kind + '_URL'], 'https://' + stagingRef + '.supabase.co');
