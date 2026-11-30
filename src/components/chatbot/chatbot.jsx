@@ -1,48 +1,38 @@
 "use client";
 
-import { useState } from "react";
-import {
-  ArrowDown,
-  ArrowUp,
-  BookOpen,
-  Bot,
-  MessageCircleCode,
-  Minus,
-  Send,
-  Sparkles,
-  X,
-} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import Chatbotform from "./chatbotform";
+import { Bot, MessageCircleCode, Minus, X } from "lucide-react";
 import "./chatbot.css";
-
-const suggestions = [
-  "Gợi ý truyện theo tâm trạng của mình",
-  "Tìm truyện fantasy dễ đọc",
-  "Giúp mình tìm một cuốn truyện",
+import Image from "next/image";
+import chatbot from "../../../public/chatbot.png"
+const initialChatHistory = [
+  {
+    id: 0,
+    role: "ai",
+    content:
+      "Chào bạn! Mình có thể giúp bạn khám phá truyện mới hoặc tìm cuốn sách hợp với tâm trạng hôm nay. Bạn muốn tìm truyện nào?",
+  },
 ];
 
 export default function Chatbot() {
   const [isOpen, setIsOpen] = useState(false);
-  const [message, setMessage] = useState("");
-  const [messages, setMessages] = useState([]);
+  const [chatHistory, setChatHistory] = useState(initialChatHistory);
+  const [interactionId, setInteractionId] = useState(null);
+  const [isThinking, setIsThinking] = useState(false);
+  const [requestError, setRequestError] = useState("");
+  const messagesEndRef = useRef(null);
 
-  function sendMessage(event) {
-    event.preventDefault();
-    const content = message.trim();
-    if (!content) return;
-    setMessages((current) => [...current, { id: Date.now(), content }]);
-    setMessage("");
-  }
-
-  function chooseSuggestion(suggestion) {
-    setMessages((current) => [...current, { id: Date.now(), content: suggestion }]);
-  }
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [chatHistory, isThinking, requestError]);
 
   return (
     <aside className="novely-chatbot" aria-label="Trợ lý Novely">
       {isOpen && (
         <section className="chatbot-popup" aria-labelledby="chatbot-title">
           <header className="chatbot-header">
-            <div className="chatbot-brand-icon"><MessageCircleCode size={22} /></div>
+            <div className="chatbot-brand-icon"><Image  src={chatbot} width={100} height={140} unoptimized className="object-cover rounded"/></div>
             <div className="chatbot-brand-copy">
               <h2 id="chatbot-title">NOVELY</h2>
               <span><i /> Trợ lý đọc truyện</span>
@@ -54,52 +44,65 @@ export default function Chatbot() {
           </header>
 
           <div className="chatbot-body" aria-live="polite">
-            <div className="chatbot-welcome">
-              <span className="chatbot-welcome-icon"><Sparkles size={19} /></span>
-              <p className="chatbot-eyebrow">CHÀO BẠN, ĐỘC GIẢ!</p>
-              <h3>Cùng tìm câu chuyện tiếp theo nhé.</h3>
-              <p>Mình có thể giúp bạn khám phá truyện mới hoặc tìm cuốn sách hợp với tâm trạng hôm nay.</p>
+            <div className="chatbot-messages">
+              {chatHistory.map((item) => (
+                <div
+                  className={`chatbot-message chatbot-message-${item.role}`}
+                  key={item.id}
+                >
+                  {item.role === "ai" && <Image  src={chatbot} width={30} height={30} unoptimized className="object-cover rounded"/>}
+                  {item.role === "ai" ? (
+                    <div className="chatbot-message-content">
+                      <p>{item.content}</p>
+                      {item.sources?.length > 0 && (
+                        <div className="chatbot-sources">
+                          <span>Truyện trong thư viện</span>
+                          {item.sources.map((source, index) => (
+                            <a href={source.href} key={`${source.href}-${source.chapterNumber || index}`}>
+                              <strong>{source.title}</strong>
+                              {source.chapterNumber ? (
+                                <small>{source.chapterTitle || `Chương ${source.chapterNumber}`}</small>
+                              ) : (
+                                <small>{[source.author, ...(source.genres || [])].filter(Boolean).join(" · ")}</small>
+                              )}
+                            </a>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ) : <p>{item.content}</p>}
+                </div>
+              ))}
+              {isThinking && (
+                <div className="chatbot-message chatbot-message-ai chatbot-thinking" role="status">
+                  <Image  src={chatbot} width={50} height={50} unoptimized className="object-cover rounded"/>
+                  <p><span className="chatbot-thinking-dots"><i /><i /><i /></span> Novely đang soạn câu trả lời...</p>
+                </div>
+              )}
+              {requestError && <p className="chatbot-inline-error" role="alert">{requestError}</p>}
+              <div ref={messagesEndRef} />
             </div>
-
-            {messages.length === 0 ? (
-              <div className="chatbot-suggestions">
-                <span>BẠN CÓ THỂ HỎI</span>
-                {suggestions.map((suggestion) => (
-                  <button type="button" key={suggestion} onClick={() => chooseSuggestion(suggestion)}>
-                    <BookOpen size={15} /> {suggestion} <ArrowUp size={14} />
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <div className="chatbot-messages">
-                {messages.map((item) => <p className="chatbot-user-message" key={item.id}>{item.content}</p>)}
-                <div className="chatbot-assistant-message"><Bot size={16} /><p>Mình đã nhận được câu hỏi! Tính năng tư vấn truyện sẽ sớm có mặt. Bạn có thể khám phá thư viện Novely trong lúc chờ nhé.</p></div>
-              </div>
-            )}
           </div>
-
-          <form className="chatbot-composer" onSubmit={sendMessage}>
-            <label className="chatbot-input-wrap">
-              <span className="sr-only">Nhập tin nhắn</span>
-              <input value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Nhắn cho Novely..." />
-              <button type="submit" aria-label="Gửi tin nhắn" disabled={!message.trim()}><Send size={17} /></button>
-            </label>
-            <p>Novely AI có thể đưa ra gợi ý chưa chính xác.</p>
-          </form>
+          <Chatbotform
+            setChatHistory={setChatHistory}
+            interactionId={interactionId}
+            setInteractionId={setInteractionId}
+            setIsThinking={setIsThinking}
+            setRequestError={setRequestError}
+          />
         </section>
       )}
-        {!isOpen&&(
-            <button
-        type="button"
-        className={`chatbot-launcher${isOpen ? " is-open" : ""}`}
-        aria-label={isOpen ? "Đóng trợ lý Novely" : "Mở trợ lý Novely"}
-        aria-expanded={isOpen}
-        onClick={() => setIsOpen((open) => !open)}
-      >
-        {isOpen ? <ArrowDown size={22} /> : <><MessageCircleCode size={23} /><span>Hỏi Novely</span></>}
-      </button>
-        )}
-      
+      {!isOpen && (
+        <button
+          type="button"
+          className="chatbot-launcher"
+          aria-label="Mở trợ lý Novely"
+          aria-expanded={isOpen}
+          onClick={() => setIsOpen(true)}
+        >
+          <Image  src={chatbot} width={80} height={80} unoptimized className="object-cover rounded"/>
+        </button>
+      )}
     </aside>
   );
 }

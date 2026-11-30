@@ -1,5 +1,14 @@
 # Migration chuyển tiếp BE02.4
 
+## Mô tả thể loại công khai
+
+`20261130_01_add_genre_description.sql` thêm cột `genres.description` nullable
+để lưu mô tả do Novely biên tập. File chỉ chuẩn bị migration, không tự chạy lên
+Supabase. Rà soát đúng database đích, backup và áp dụng theo quy trình triển khai
+được duyệt; sau đó cập nhật mô tả cho các thể loại cần tư vấn. Chatbot chỉ đọc
+mô tả thể loại khi câu hỏi hỏi về thể loại và chỉ đọc mô tả truyện khi người dùng
+mô tả cốt truyện để tìm truyện đó hoặc truyện tương tự.
+
 `20261125_01_expand_legacy.sql` nâng schema cũ 16 bảng lên **21 bảng chuyển tiếp**.
 Giữ `chapter_contents`, `chapter_likes`, `chapters.count_like` để Backend Next.js
 tiếp tục hoạt động. `database/schema.sql` vẫn là thiết kế đích 19 bảng dành cho
