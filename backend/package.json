@@ -9,6 +9,7 @@
     "npm": ">=10"
   },
   "scripts": {
+    "test:novels": "node --test --test-concurrency=1 novel-tests/*.test.js",
     "test:auth": "node --test --test-concurrency=1 auth-tests/*.test.js",
     "test:user-read": "node --test user-tests/user-profile-read.test.js",
     "test:user-write": "node --test user-tests/user-profile-write.test.js",

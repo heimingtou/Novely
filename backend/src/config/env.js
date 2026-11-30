@@ -41,6 +41,8 @@ export function loadConfig(environment = process.env) {
     avatarStorage: Object.freeze({ projectRef: environment.SUPABASE_STORAGE_PROJECT_REF,
       url: environment.SUPABASE_STORAGE_URL, secretKey: environment.SUPABASE_STORAGE_SECRET_KEY,
       deleteOldAfterCommit: environment.SUPABASE_STORAGE_DELETE_OLD === "exclusive-writers" }),
+    coverStorage: Object.freeze({projectRef:environment.SUPABASE_COVER_STORAGE_PROJECT_REF,
+      url:environment.SUPABASE_COVER_STORAGE_URL,secretKey:environment.SUPABASE_COVER_STORAGE_SECRET_KEY}),
   });
 }
 
