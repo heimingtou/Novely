@@ -1,0 +1,64 @@
+diff --git a/src/app/library/page.js b/src/app/library/page.js
+index 1c40e1d..173c5df 100644
+--- a/src/app/library/page.js
++++ b/src/app/library/page.js
+@@ -1,6 +1,8 @@
+ 'use client';
+ 
+ import { useState, useEffect } from 'react';
++import { useLocalStorageState } from '@/lib/useLocalStorageState';
++import { useSiteTheme } from '@/components/theme/SiteTheme';
+ import Link from 'next/link';
+ import { useI18n } from '@/components/i18n/LocaleProvider';
+ import { 
+@@ -72,33 +74,18 @@ const DEFAULT_BOOKMARKS = [
+   }
+ ];
+ 
++const arrayValue = value => Array.isArray(value) ? value : [];
++
+ export default function LibraryPage() {
+   const { locale, t } = useI18n();
+   const [activeTab, setActiveTab] = useState('history'); // 'history' | 'bookmarks'
+-  const [historyList, setHistoryList] = useState([]);
+-  const [bookmarkList, setBookmarkList] = useState([]);
++  const [historyValue, setHistoryList, ready] = useLocalStorageState('novely_reading_history', DEFAULT_READING_HISTORY, arrayValue);
++  const historyList = ready ? historyValue : [];
++  const [bookmarkValue, setBookmarkList] = useLocalStorageState('novely_bookmarks', DEFAULT_BOOKMARKS, arrayValue);
++  const bookmarkList = ready ? bookmarkValue : [];
+   const [searchTerm, setSearchTerm] = useState('');
+-  const [isDarkMode, setIsDarkMode] = useState(false);
+-
+-  // 1. Đồng bộ Theme sáng / tối trực tiếp từ switch ở thanh Navbar
+-  useEffect(() => {
+-    const syncTheme = () => {
+-      const isDarkClass = document.documentElement.classList.contains('dark');
+-      const isDarkAttr = document.documentElement.getAttribute('data-theme') === 'dark';
+-      const storedTheme = localStorage.getItem('theme');
+-      setIsDarkMode(isDarkClass || isDarkAttr || storedTheme === 'dark');
+-    };
+-
+-    syncTheme();
+-
+-    const observer = new MutationObserver(() => syncTheme());
+-    observer.observe(document.documentElement, {
+-      attributes: true,
+-      attributeFilter: ['class', 'data-theme'],
+-    });
+-
+-    return () => observer.disconnect();
+-  }, []);
++  const { theme } = useSiteTheme();
++  const isDarkMode = theme === 'dark';
+ 
+   // 2. Nạp dữ liệu: Nếu chưa có hoặc mảng rỗng thì luôn tự động tạo lại dữ liệu mẫu
+   useEffect(() => {
+@@ -125,7 +112,7 @@ export default function LibraryPage() {
+       setHistoryList(DEFAULT_READING_HISTORY);
+       setBookmarkList(DEFAULT_BOOKMARKS);
+     }
+-  }, []);
++  }, [ready, setHistoryList, setBookmarkList]);
+ 
+   // Xóa toàn bộ lịch sử đọc (nếu F5 tải lại trang sẽ tự phục hồi lại danh sách mẫu)
+   const handleClearHistory = () => {

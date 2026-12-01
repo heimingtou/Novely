@@ -11,6 +11,7 @@ const prisma = (code, cause) => Object.assign(new Error(privateMessage), {
   meta: cause ? { driverAdapterError: { name: "DriverAdapterError", cause } } : {},
 });
 const cases = [
+  ["admission-lifecycle", Object.assign(new Error(privateMessage), { code: "DATABASE_ADMISSION_FAILED", cause: { code: "ECONNRESET" } }), 503, "DATABASE_UNAVAILABLE"],
   ["unique", prisma("P2002", { kind: "UniqueConstraintViolation", originalCode: "23505" }), 409, "UNIQUE_CONSTRAINT"],
   ["foreign-key", prisma("P2003", { originalCode: "23503" }), 409, "FOREIGN_KEY_CONSTRAINT"],
   ["restrict", prisma("P2003", { kind: "RestrictViolation", originalCode: "23001" }), 409, "FOREIGN_KEY_CONSTRAINT"],

@@ -1,0 +1,5 @@
+# Admission checks pin the reviewed SQL bytes. Do not let Windows checkout
+# rewrite these proposals to CRLF and invalidate the unchanged manifest hashes.
+/database/proposals/*.sql text eol=lf
+/database/reference/*.sql text eol=lf
+/database/schema.sql text eol=lf

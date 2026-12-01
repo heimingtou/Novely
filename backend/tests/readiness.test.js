@@ -89,7 +89,11 @@ test("unexpected readiness query results are treated as unavailable", async (con
 test("production app exposes no fixture CRUD routes or readiness write methods", async (context) => {
   const fixture = await listen(createApp({ config, getClient: async () => { assert.fail("Unexpected database access"); } }));
   context.after(() => close(fixture.server));
-  for (const [path, method] of [["/api/v1/health/ready", "POST"], ["/__be023/bookshelf", "POST"], ["/api/v1/library", "POST"]]) {
+  for (const [path, method] of [["/api/v1/health/ready", "POST"], ["/__be023/bookshelf", "POST"]]) {
     assert.equal((await fetch(`${fixture.baseUrl}${path}`, { method })).status, 404);
   }
+  // Since BE05 the Library mount exists, but is explicitly disabled in this
+  // Foundation configuration. It must fail closed before any DB access.
+  const disabled = await fetch(`${fixture.baseUrl}/api/v1/library`, {method:'POST'});
+  assert.equal(disabled.status,503);assert.equal((await disabled.json()).error.code,'LIBRARY_NOT_ENABLED');
 });

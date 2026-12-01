@@ -1,6 +1,49 @@
-# Novely Backend — Foundation đến BE02.5
+# Novely Backend — Foundation, Authentication và User/Profile Read
 
-Express 5 chạy độc lập với Frontend Next.js ở thư mục gốc, theo kiến trúc Layered Modular Monolith. BE02.2 bổ sung Prisma Client cho 19 bảng PostgreSQL Local. BE02.3 bổ sung readiness, repository tham chiếu, transaction, xử lý lỗi database và JSON serialization; chưa chuyển API nghiệp vụ, xác thực hoặc upload từ Next.js sang Express.
+## BE04.2–BE04.6 — Novel/Chapter
+
+17 API Novel/Catalog/Writer đã triển khai theo
+[BE04.1](../docs/be04-1-novel-chapter-contract.md), nghiệm thu/giới hạn tại
+[BE04.2–5 Local](../docs/be04-2-to-5-novel-chapter-acceptance.md) và
+[BE04.6 Staging PG17](../docs/be04-6-novel-chapter-staging-acceptance.md). Role
+novely_auth_staging đã mở đúng delta được duyệt, mode riêng supabase-novel-staging.
+Auth verifier cũ vẫn từ chối union privileges; Production guard không thay đổi.
+Next.js chưa chuyển Novel/Chapter sang Express; BE04.7 browser là gate riêng.
+
+Chạy đúng bộ test Local từ root: `npm.cmd run test:novels --prefix backend`.
+Helper tái sử dụng credential Local đã có, từ chối host cloud, chỉ clone DDL/FK/
+trigger của `novely_restore_test` vào database ngẫu nhiên mới, không copy dữ liệu.
+Test LOGIN riêng không superuser/BYPASSRLS, fixture synthetic, fake HTTP Storage;
+database và role test bị xóa trong finally, không reset source/sequence.
+
+Novel create/update dùng multipart (`title,description,status,genre` lặp, `cover`);
+cover tạo mới bắt buộc, PNG/JPEG/WebP ≤750KiB, request ≤3MiB. Chapter save dùng JSON
+`title,content,intent=draft|publish`, request ≤512KiB, content ≤50000 UTF-16 units.
+Mọi write cần session DB và Origin allowlist. GET public published-only, Writer
+own/admin; no-store. Ghi canonical `chapters.content`, trigger đồng bộ legacy.
+Promotion reader→author qua function hẹp trong cùng transaction, không UPDATE(role)
+bằng runtime. Mutation không tự retry khi commit/network không rõ kết quả.
+
+Cover adapter server-only dùng ba biến `SUPABASE_COVER_STORAGE_PROJECT_REF`,
+`SUPABASE_COVER_STORAGE_URL`, `SUPABASE_COVER_STORAGE_SECRET_KEY` riêng; thiếu cấu
+hình trả503, Production bị chặn. Bucket covers đã provision đúng proposal Staging.
+Old-cover deletion luôn tắt, không có env bật ngầm; ảnh mới chỉ cleanup khi DB work
+thất bại trước COMMIT, unknown commit giữ ảnh để đối soát. Không dùng env Next hoặc
+API server key làm tài khoản PostgreSQL.
+
+Express 5 chạy độc lập với Frontend Next.js ở thư mục gốc, theo kiến trúc Layered Modular Monolith. Foundation cung cấp Prisma, readiness, transaction và cấu hình Supabase chỉ đọc. BE03 Auth/User đã tích hợp server-side Next trên Staging; BE04 Novel/Chapter đã nghiệm thu Local và Staging API, chưa Browser Integration.
+
+Express Staging dùng env ngoài Git, không có password PostgreSQL quản trị:
+
+```powershell
+node --env-file=C:/Novely_Backups/novely-staging-runtime.env backend/src/server.js
+```
+
+Kiểm tra `http://localhost:4000/api/v1/health/ready`. Cold start có thể trả503 trong
+khi TLS/admission đang chạy; chỉ ready khi guard hoàn tất, min1 giữ connection sau
+idle. Không tự khởi động lại Next từ bước activation. Browser Writer cần fixture
+genre ID dương: dữ liệu Staging hiện có chỉ một genre legacy ID âm; không nới
+validation hoặc để lại fixture của lượt nghiệm thu để che giới hạn dữ liệu này.
 
 ## Yêu cầu và chạy local
 
@@ -39,17 +82,154 @@ Node.js tự nạp **backend/.env** bằng `process.loadEnvFile()`. Đường d�
 | --- | --- | --- |
 | `NODE_ENV` | `development` | Nhận `development`, `test`, `production` |
 | `PORT` | `4000` | Số nguyên từ 1 đến 65535 |
+| `AUTH_SECRET` | Không có | Tối thiểu 32 ký tự, server-only; phải trùng Next.js khi dùng chung cookie. Thiếu/sai secret khiến thao tác Auth cần ký/xác minh token trả 500; không tạo tài khoản dở dang. Liveness không phụ thuộc secret |
 | `CORS_ORIGINS` | localhost và 127.0.0.1, cổng 3000/3100 | Danh sách HTTP/HTTPS origin, phân cách bằng dấu phẩy |
-| `DATABASE_PROFILE` | `local` | `local`: baseline 19 bảng; `local-transition`: restore 21 bảng; `supabase`: runtime Foundation chỉ đọc qua TLS |
+| `DATABASE_PROFILE` | `local` | `local`: baseline19; `local-transition`: restore21; `supabase`: Production Foundation read-only; `supabase-auth-staging`: baseline11 policies; `supabase-novel-staging`: union41 policies/134 column privileges, chỉ ref Staging được duyệt |
 | `DATABASE_URL` | Không có; ví dụ trong `.env.example` | Đích phải khớp profile, schema public; không cho SSL/options ghi đè trong URL |
 | `SUPABASE_PROJECT_REF`, `SUPABASE_DB_HOST`, `SUPABASE_DB_ROLE` | Không có | Bắt buộc với Supabase; project/host đã duyệt và role runtime riêng, không dùng tài khoản quản trị |
 | `DATABASE_CA_FILE` | Không có | Đường dẫn tuyệt đối tới CA tin cậy; Supabase bắt buộc xác minh certificate và hostname |
 
-CORS trả origin cụ thể và hỗ trợ credentials cho origin được cấu hình; origin khác nhận JSON 403. Preflight được xử lý bởi middleware. Request không có `Origin` (CLI/server) vẫn được chấp nhận. CORS chưa phải cơ chế xác thực người dùng.
+CORS trả origin cụ thể và hỗ trợ credentials cho origin được cấu hình; origin khác nhận JSON 403. Preflight được xử lý bởi middleware. Request không có `Origin` vẫn được phép ở endpoint đọc; mọi POST Auth bắt buộc có Origin chính xác trong allowlist, kể cả CLI/server. CORS không thay thế kiểm tra CSRF hoặc xác thực.
 
 JSON request có giới hạn 100 KB; JSON sai nhận 400, payload quá lớn nhận 413, charset/encoding không hỗ trợ nhận 415. Lỗi nội bộ trả thông báo chung, không trả stack hoặc nội dung request. Express 5 chuyển lỗi/rejection của async handler về middleware xử lý lỗi; không cần thêm thư viện bọc async.
 
 ## API hiện có
+
+### Authentication (BE03.2, Local)
+
+| Endpoint | JSON input | Kết quả |
+| --- | --- | --- |
+| `POST /api/v1/auth/register` | `username, email, password, confirmPassword, agreeTerms:true` | 201 `{data:{user:SessionUser}}`, cookie 1 ngày |
+| `POST /api/v1/auth/login` | `identifier, password, rememberMe:boolean=false` | 200 `{data:{user:SessionUser}}`, cookie 1 hoặc 30 ngày |
+| `POST /api/v1/auth/logout` | Không yêu cầu body/session hợp lệ | 200 `{data:{ok:true}}`, xóa cookie |
+| `GET /api/v1/auth/me` | Cookie tùy chọn | 200 `{data:SessionUser hoặc null}`; lỗi DB không bị biến thành null |
+
+SessionUser chỉ gồm `id, username, role, avatar, expiresAt` (milliseconds). Không trả token,
+email, password hash hoặc raw Prisma record. Role lấy từ DB, không từ body hoặc claim JWT.
+Mọi response đi qua Auth router có `Cache-Control:no-store`. Cookie `novely_session`
+dùng HS256, HttpOnly, SameSite=Lax, Path=/, không Domain, Secure khi NODE_ENV=production.
+Logout xóa cookie ở cùng scope; JWT đã sao chép vẫn có hiệu lực đến hết hạn như Next hiện tại.
+Không có refresh token/revocation store trong phạm vi này.
+
+POST phải gửi `Origin` thuộc `CORS_ORIGINS`; JSON boolean thay cho checkbox `on`.
+Thông báo validation/login/trùng tài khoản giữ như Next; HTTP lần lượt 400/401/409.
+Origin sai/thiếu trả 403, lỗi kết nối DB trả 503. Input role/ID/hash không được dùng để ghi.
+
+Chạy với cấu hình Local sẵn có trong `backend/.env`, bổ sung AUTH_SECRET ngoài Git.
+Để dùng schema 21 bảng, chọn `DATABASE_PROFILE=local-transition` và URL Local
+`127.0.0.1:5432/novely_restore_test`; không thay URL bằng production.
+Client transition phải được generate theo hướng dẫn Foundation đã có.
+Đặt cùng AUTH_SECRET với Next khi kiểm tra cookie giữa hai server; backend không tự nạp env Frontend.
+Việc chuyển Server Actions/BFF và phản chiếu Set-Cookie về browser cần phê duyệt riêng.
+
+Chỉ chạy bộ Auth, từ root:
+
+```powershell
+npm.cmd run test:auth --prefix backend
+```
+
+Bộ này yêu cầu `backend/.env` vẫn là profile `local` với credential Local đã duyệt;
+tự pin đích `novely_restore_test`, dùng Prisma transition, và từ chối Supabase trước kết nối.
+Fixture có prefix ngẫu nhiên, được dọn khi kết thúc; sequence Local có thể tăng do INSERT/rollback.
+Không reset database hoặc chạy migration. Báo cáo: [BE03.2](../docs/be03-2-authentication-acceptance.md).
+
+**Giới hạn bcrypt được giữ để tương thích:** validation vẫn 6–200 ký tự khi đăng ký,
+1–200 khi login, nhưng bcrypt chỉ xử lý 72 byte UTF-8 đầu. Mật khẩu khác nhau sau
+72 byte có thể cùng khớp. Chưa thay validation/hash; cần quyết định tương thích riêng trước khi đổi.
+Production Foundation vẫn chỉ đọc genres, chưa được cấp quyền Auth hoặc bật write mode.
+Không dùng bốn API này trên production trước review quyền/RLS và cutover riêng.
+
+### User/Profile Read (BE03.3, Local)
+
+- `GET /api/v1/users/:idOrUsername`: `{data:PublicUserLegacy}`, luôn công khai kể cả có cookie owner.
+- `GET /api/v1/users/:idOrUsername/profile`: `{data:ProfilePage}`, chỉ owner nhận trường riêng và truyện nháp.
+
+ID toàn số được ưu tiên hơn username; `me` là username bình thường, không phải alias session.
+Không có user trả 404; ID số 0/vượt giới hạn integer trả 400. Cookie tùy chọn dùng Auth BE03.2
+để verify JWT và đọc lại user DB; viewerId từ client không có tác dụng. Response no-store,
+không chọn passwordHash. Birthday là YYYY-MM-DD, timestamp serialize ISO UTC.
+Giữ giới hạn source: 20 reviews mới nhất rồi lọc published, 50 followingUsers mới nhất;
+chưa phân trang danh sách truyện. Không có API ghi hoặc follow-toggle trong BE03.3.
+
+Kiểm thử riêng: `npm.cmd run test:user-read --prefix backend`, dùng cùng guard/credential
+Local như bộ Auth; fixture synthetic được dọn sau test. Không chạy bằng env Supabase.
+[Báo cáo BE03.3](../docs/be03-3-user-profile-read-acceptance.md) ghi đầy đủ kết quả và giới hạn.
+
+### Profile Update, Avatar & Follow (BE03.4, Local)
+
+- `PUT /api/v1/users/me/profile`: JSON hoặc multipart, username/email và các field
+  bio/birthday/gender/phone/facebook; multipart có thể kèm avatar File. Trả
+  `{data:{ok:true,message:"Cập nhật hồ sơ thành công!"}}`.
+- `POST /api/v1/users/:id/follow-toggle`: target ID nguyên dương khác actor; trả
+  `{data:{ok:true,following:boolean}}`.
+
+Cả hai yêu cầu cookie session còn user DB, Origin chính xác trong allowlist và
+trả no-store. Không nhận actor ID, role, hash, counters hoặc avatar URL từ client.
+Profile là PUT: field tùy chọn bỏ trống được lưu null, không phải PATCH từng field.
+
+Profile body tối đa 3 MiB kể cả multipart overhead/chunked, avatar tối đa 2 MiB,
+PNG/JPEG/WebP theo magic bytes. Dùng Node native Request.formData sau khi giới hạn
+buffer; các endpoint khác giữ JSON limit 100 KB. User/profile cập nhật atomic;
+profile khóa row của actor; follow dùng advisory locks theo thứ tự ID và row lock actor,
+không mở UPDATE policy cho user khác để khóa target. Trigger hiện có tự cập nhật counters.
+Actor context đặt transaction-local từ user DB đã xác minh, được reset khi commit/rollback.
+
+`createApp({avatarStorage})` nhận adapter `upload({bucket,key,bytes,contentType})`
+trả canonical public URL và `removeOwned(url,actorId)` kiểm tra đúng project/bucket/
+actor UUID trước khi xóa. Upload phải upsert:false, không tái sử dụng key.
+Adapter Supabase native fetch đã được nối qua config server-only vào `createApp()`/
+startup. Thiếu bất kỳ setting Storage nào thì upload trả 503 STORAGE_UNAVAILABLE;
+JSON/multipart không có avatar vẫn hoạt động. Cấu hình trong `.env.example` yêu cầu
+canonical Staging origin/ref và modern sb_secret key; từ chối project Production đã biết.
+Chỉ gửi key ở apikey, không Bearer; không redirect, không retry, timeout 10 giây,
+không trả provider error payload. Không tự nạp env/credential Frontend hoặc Production.
+
+`SUPABASE_STORAGE_DELETE_OLD` mặc định không bật: giữ ảnh cũ khi luồng Next chưa cutover.
+Chỉ đặt `exclusive-writers` sau review phối hợp tất cả writer. Rollback chắc chắn vẫn
+dọn ảnh mới. Kiểm thử adapter dùng HTTP intercept, chưa gọi Storage cloud thật.
+
+Chỉ dọn ảnh mới khi công việc transaction thất bại trước bước commit; chỉ dọn ảnh
+cũ sau commit thành công. COMMIT_OUTCOME_UNKNOWN trả 503: giữ ảnh và đọc lại hồ sơ/
+isFollowing trước khi người dùng quyết định thao tác tiếp; không tự retry toggle.
+Cleanup lỗi không đảo ngược commit, có log an toàn để đối soát ảnh dư.
+
+Kiểm thử: `npm.cmd run test:user-write --prefix backend`. Bộ read và write chọn
+file riêng, không tự chạy lẫn nhau. Xem [báo cáo BE03.4](../docs/be03-4-user-profile-write-acceptance.md)
+về concurrency, quyền DB/RLS và các gate trước tích hợp.
+
+### Chuẩn bị tích hợp (BE03.5a)
+
+`npm.cmd run test:integration-prep --prefix backend` kiểm tra native Storage bằng HTTP
+intercept và role LOGIN giới hạn trong database Local tạm `novely_be035a_<random>`.
+Chỉ admin setup/cleanup có quyền quản trị; DML/HTTP/row lock/RLS chạy với role thật
+NOSUPERUSER/NOBYPASSRLS, không ownership/membership. Metadata users/profiles/follows
+và trigger invoker được copy từ Local restore, không copy dữ liệu hay sửa schema nguồn.
+Role/database tạm được xóa sau test. Script yêu cầu credential Local có CREATEROLE/
+CREATEDB để setup, không yêu cầu hoặc nhận credential Production.
+
+RLS test chặn sửa user/profile/follow người khác, role/hash/counters trái phép và DDL;
+đăng ký dùng INSERT ba cột qua Prisma raw parameterized để không xin INSERT role/counters.
+Đây là bằng chứng Local cho ba bảng Auth/write, chưa là migration/RLS Staging hoặc
+kiểm chứng toàn bộ SELECT novels/reviews dưới role hạn chế.
+
+Env Next đã cung cấp hiện trỏ Production; chưa được dùng cho browser test. Báo cáo
+[BE03.5a](../docs/be03-5a-auth-user-integration-acceptance.md) ghi credential Staging
+còn thiếu, năm adapter Next cần duyệt và đề xuất bcrypt, chưa đổi validation.
+
+### Health
+
+BE03.5b Staging đã kích hoạt runtime `novely_auth_staging`, admission riêng và bucket
+avatars; Production Foundation vẫn chỉ đọc. Env ngoài Git:
+`C:\Novely_Backups\novely-staging-runtime.env` (Express),
+`C:\Novely_Backups\novely-next-staging.env` (Next, không credential quản trị).
+Xem [nghiệm thu kích hoạt](../docs/be03-5b-staging-activation-acceptance.md).
+Chưa sửa adapter Next hoặc chạy browser; receipt chuẩn bị cũ bên dưới là lịch sử.
+
+Chuẩn bị Staging BE03.5b: API keys và PostgreSQL17 đã audit chỉ đọc; bucket avatars
+chưa tồn tại, runtime role/grants/admission mới còn chờ duyệt. Xem
+[phương án Staging](../docs/be03-5b-staging-preparation.md). Chưa bật mode Auth/User
+Staging hoặc sửa Next. `npm.cmd run test:staging-prep --prefix backend` chỉ kiểm chứng
+proposal trên Local cô lập, không thực thi grants/bucket cloud.
 
 `GET /api/v1/health` trả HTTP 200, `Cache-Control: no-store` và:
 
