@@ -6,6 +6,7 @@ import { getServerI18n } from "@/lib/i18n/server";
 import ChapterList from "@/components/novel-detail/ChapterList";
 import NovelActions from "@/components/novel-detail/NovelActions";
 import ResumeReading from "@/components/novel-detail/ResumeReading";
+import NovelReviews, { NovelStatistics } from "@/components/novel-detail/NovelSocial";
 import { getNovelDetail } from "@/server/services/catalog";
 import { getNovel } from "@/server/services/novels";
 
@@ -62,11 +63,7 @@ export default async function NovelDetailPage({ params }) {
           </div>
 
           {/* Thống kê */}
-          <div className="mt-5 flex flex-wrap gap-6">
-            <p>⭐ {novel.rating ?? "—"}/5 <span className="text-sm text-muted">({novel.reviewCount})</span></p>
-            <p>👁 {novel.views} {t("lượt xem")}</p>
-            <p>❤ {novel.likes}</p>
-          </div>
+          <NovelStatistics key={raw.novel_id} novelId={raw.novel_id} rating={novel.rating} reviewCount={novel.reviewCount} views={novel.views} likes={novel.likes} />
         </div>
       </section>
 
@@ -77,6 +74,7 @@ export default async function NovelDetailPage({ params }) {
 
       {/* Danh sách chương */}
       <ChapterList novelId={novel.id} chapters={novel.chapters} />
+      <NovelReviews novelId={raw.novel_id} authorId={raw.author?.user_id} />
 
     </div>
   );

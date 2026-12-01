@@ -12,7 +12,7 @@ const env = { DATABASE_PROFILE:"supabase-library-staging", DATABASE_URL:"postgre
   SUPABASE_PROJECT_REF:"bcttdqldlvqtmepxhxwz",SUPABASE_DB_ROLE:"novely_auth_staging",SUPABASE_DB_HOST:"aws-1-ap-northeast-1.pooler.supabase.com",DATABASE_CA_FILE:resolve("synthetic.pem") };
 const config=(changes={})=>parseDatabaseConfig({...env,...changes},{readCa:()=>rootCertificates[0]});
 test("new Library profile pins Staging/TLS and leaves old mode settings independent",()=>{
-  const c=config();assert.equal(c.client,"transition");assert.equal(c.pool.ssl.rejectUnauthorized,true);assert.equal(c.pool.min,1);
+  const c=config();assert.equal(c.client,"transition");assert.equal(c.pool.ssl.rejectUnauthorized,true);assert.equal(c.pool.min,5);
   assert.equal(loadConfig(env).libraryPrivacy,true);
   assert.equal(loadConfig({DATABASE_PROFILE:'local-transition',LOCAL_LIBRARY_PRIVACY:'approved-local'}).libraryPrivacy,true);
   assert.equal(loadConfig({DATABASE_PROFILE:'supabase',LOCAL_LIBRARY_PRIVACY:'approved-local'}).libraryPrivacy,false);

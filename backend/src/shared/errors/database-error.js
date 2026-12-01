@@ -1,5 +1,6 @@
 const NETWORK_CODES = new Set(["ECONNREFUSED", "ECONNRESET", "ETIMEDOUT", "ENOTFOUND", "EHOSTUNREACH"]);
 const UNAVAILABLE_CODES = new Set([
+  "DATABASE_ADMISSION_FAILED",
   "P1000", "P1001", "P1002", "P1003", "P1008", "P1010", "P1011", "P1017", "P2024", "P2037",
   "28P01", "28000", "53300", "57P01", "57P02", "57P03", "57014",
 ]);
@@ -29,7 +30,7 @@ function inspect(error) {
   const sqlState = codes.find((code) => /^[0-9A-Z]{5}$/.test(code) && !/^P\d{4}$/.test(code));
   return {
     codes, kinds, prismaCode, sqlState,
-    isDatabase: Boolean(prismaCode || sqlState || codes.some((code) => NETWORK_CODES.has(code))
+    isDatabase: Boolean(prismaCode || sqlState || codes.some((code) => NETWORK_CODES.has(code) || UNAVAILABLE_CODES.has(code))
       || names.some((name) => name.startsWith("PrismaClient") || name === "DriverAdapterError")),
     initialization: names.includes("PrismaClientInitializationError"),
   };

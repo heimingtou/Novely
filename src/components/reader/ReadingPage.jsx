@@ -16,6 +16,7 @@ import ReaderSettings from "./ReaderSettings";
 import ReaderSpeech from "./ReaderSpeech";
 import ReaderNotebook from "./ReaderNotebook";
 import ReaderDiscussion from "./ReaderDiscussion";
+import ChapterView from "@/components/social/ChapterView";
 import ReaderClippings from "./ReaderClippings";
 import ReaderProgress from "./ReaderProgress";
 import "./reader.css";
@@ -50,7 +51,7 @@ function readingAnchor() {
 
 export default function ReadingPage(props) {
   const { user } = useSession();
-  return <AccountReading key={`${user?.id ?? 'guest'}:${props.novelId}:${props.chapterId}`} {...props} accountId={user?.id ?? null} />;
+  return <><ChapterView key={`${props.novelId}:${props.chapterId}`} chapterId={props.chapterId} /><AccountReading key={`${user?.id ?? 'guest'}:${props.novelId}:${props.chapterId}`} {...props} accountId={user?.id ?? null} /></>;
 }
 function AccountReading({ novel, chapter, novelId, chapterId, chapterIds, accountId }) {
   const { t, locale } = useI18n();
@@ -59,7 +60,6 @@ function AccountReading({ novel, chapter, novelId, chapterId, chapterIds, accoun
   const chapterIndex = novel.chapters.findIndex((item) => item.number === chapter.number);
   const prefix = readingPrefix(accountId, novelId);
   const chapterKey = `${prefix}:chapter:${chapterId}`;
-  const discussionKey = `novely:v1:${novel.id}:chapter:${chapter.number}`;
   const cloud = useCloudReading(accountId, novelId);
   const { queue: queueCloud, flush: flushCloud, paused: cloudPaused } = cloud;
   const validatePosition = useCallback((value) => normalizePosition(value, novel.chapters), [novel.chapters]);
@@ -297,7 +297,7 @@ function AccountReading({ novel, chapter, novelId, chapterId, chapterIds, accoun
         <div className="reader-status"><span><Check size={14} /> {storageFailed ? t("Vị trí đang được giữ trong phiên này") : ready ? t("Tự lưu vị trí đọc trên trình duyệt") : t("Đang tải thiết lập đọc…")}</span></div>
         <p className="reader-caption reader-selection-tip">{t("Chọn văn bản → Highlight để tự động lưu vào My Clipping. Dùng bookmark bên lề để giữ lại một đoạn.")}</p>
 
-        <article lang="vi" ref={articleRef} className="reader-prose" aria-label={t("Nội dung chương {0}", [chapter.number])} style={{ filter: `brightness(${settings.brightness}%)` }} onPointerUp={captureSelection} onKeyUp={captureSelection}>
+        <article lang="vi" ref={articleRef} className="reader-prose" data-reader-chapter={chapterId} aria-label={t("Nội dung chương {0}", [chapter.number])} style={{ filter: `brightness(${settings.brightness}%)` }} onPointerUp={captureSelection} onKeyUp={captureSelection}>
           {chapter.paragraphs.map((paragraph, index) => <div key={paragraph.id} className="reader-paragraph-row">
             <p id={`paragraph-${paragraph.id}`} data-reader-paragraph={paragraph.id} tabIndex={-1}>
               {textSegments(paragraph.text, annotations.filter((item) => item.paragraphId === paragraph.id)).map((segment, segmentIndex) => segment.annotation
@@ -313,7 +313,7 @@ function AccountReading({ novel, chapter, novelId, chapterId, chapterIds, accoun
         <ChapterNavigation novelId={novel.id} chapters={novel.chapters} currentChapter={chapter.number} previous={novel.chapters[chapterIndex - 1]} next={novel.chapters[chapterIndex + 1]} label={t("Điều hướng cuối chương")} />
         {chapterIndex === novel.chapters.length - 1 && <p className="reader-last-chapter">{t("Bạn đã đến chương mới nhất. Hẹn gặp lại ở câu chuyện tiếp theo.")}</p>}
         <div id="reader-notebook"><ReaderNotebook paragraphs={chapter.paragraphs} bookmarks={bookmarks} annotations={annotations} onJump={jumpToParagraph} onBookmark={toggleBookmark} onAnnotations={setAnnotations} /></div>
-        <ReaderDiscussion key={discussionKey} storageKey={discussionKey} />
+        <ReaderDiscussion chapterId={chapterId} />
       </div>
 
       {settings.showProgress && <ReaderProgress percent={location.percent} />}
