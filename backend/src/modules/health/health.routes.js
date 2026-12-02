@@ -3,10 +3,10 @@ import { createReadinessController, getHealthController } from "./health.control
 import { createHealthRepository } from "./health.repository.js";
 import { createReadinessService } from "./health.service.js";
 
-export function createHealthRouter({ getClient, readinessTimeoutMs } = {}) {
+export function createHealthRouter({ getClient, readinessTimeoutMs, logger=console } = {}) {
   const router = Router();
   const repository = createHealthRepository({ getClient });
-  const service = createReadinessService({ repository, timeoutMs: readinessTimeoutMs });
+  const service = createReadinessService({ repository, timeoutMs: readinessTimeoutMs, logger });
   router.get("/", getHealthController);
   router.get("/ready", createReadinessController({ service }));
   return router;

@@ -55,16 +55,34 @@ export function parseDatabaseConfig(environment = process.env, { readCa = (path)
       throw new Error("Supabase runtime yêu cầu host/project/role riêng đã duyệt, database postgres, cổng 5432 và TLS xác minh đầy đủ.");
     }
     const caPath = environment.DATABASE_CA_FILE;
+    let caReason='path_not_absolute';
+    let caDiagnostic={};
     try {
       if (!caPath || !isAbsolute(caPath)) throw new Error();
+      caReason='read_failed';
       const ca = readCa(caPath);
+      caReason='invalid_certificate';
       const certificate = new X509Certificate(ca);
+      // Diagnostics only for one PUBLIC certificate, never arbitrary file bytes.
+      const pem=Buffer.from(ca).toString('utf8');
+      if(/^\s*-----BEGIN CERTIFICATE-----[A-Za-z0-9+/=\s]+-----END CERTIFICATE-----\s*$/.test(pem)){
+        const digest=value=>createHash('sha256').update(value).digest('hex');
+        caDiagnostic={observedSha256:digest(ca),expectedSha256:PRODUCTION_TARGET.caSha256,
+          crlf:pem.includes('\r\n'),bom:pem.charCodeAt(0)===0xfeff,
+          lfOnlyWouldMatch:digest(pem.replaceAll('\r\n','\n'))===PRODUCTION_TARGET.caSha256,
+          trimAndLfWouldMatch:digest(pem.replace(/^\uFEFF/,'').trim().replaceAll('\r\n','\n')+'\n')===PRODUCTION_TARGET.caSha256};
+      }
+      caReason='not_ca';
       if (certificate.ca !== true) throw new Error();
-      if (production && (createHash('sha256').update(ca).digest('hex') !== PRODUCTION_TARGET.caSha256
-        || Date.now() < Date.parse(certificate.validFrom) || Date.now() > Date.parse(certificate.validTo))) throw new Error();
+      caReason='hash_mismatch';
+      if (production && createHash('sha256').update(ca).digest('hex') !== PRODUCTION_TARGET.caSha256) throw new Error();
+      caReason='certificate_time_invalid';
+      if (production && (Date.now()<Date.parse(certificate.validFrom)||Date.now()>Date.parse(certificate.validTo))) throw new Error();
       ssl = Object.freeze({ ca, rejectUnauthorized: true, servername: url.hostname });
-    } catch {
-      throw new Error("DATABASE_CA_FILE phải trỏ tới CA tin cậy đọc được; không bỏ xác minh chứng chỉ hoặc hostname.");
+    } catch(cause) {
+      const error=new Error("DATABASE_CA_FILE phải trỏ tới CA tin cậy đọc được; không bỏ xác minh chứng chỉ hoặc hostname.",{cause});
+      error.code='DATABASE_CA_INVALID';error.databasePhase='configuration';
+      error.caDiagnostic={reason:caReason,...caDiagnostic};throw error;
     }
     expectedIdentity = Object.freeze({ projectRef, role });
   } else {
@@ -101,5 +119,6 @@ export function parseDatabaseConfig(environment = process.env, { readCa = (path)
 }
 
 export function loadDatabaseConfig() {
-  return parseDatabaseConfig(loadBackendEnvironment());
+  try { return parseDatabaseConfig(loadBackendEnvironment()); }
+  catch(error){error.code??='DATABASE_CONFIG_INVALID';error.databasePhase='configuration';throw error;}
 }
