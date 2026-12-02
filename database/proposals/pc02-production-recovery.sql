@@ -15,7 +15,13 @@ BEGIN
   OR (NULLIF(current_setting('supabase.project_ref',true),'') IS NOT NULL
     AND current_setting('supabase.project_ref',true)<>'sctbtzvlzrhrhqveceln')
   OR current_setting('novely.pc02_3_recovery_reviewed',true) IS DISTINCT FROM 'exact-net-new-inverse'
-  OR NOT EXISTS(SELECT FROM pg_roles WHERE rolname='novely_runtime_prod') THEN
+  OR NOT EXISTS(SELECT FROM pg_roles WHERE rolname='novely_runtime_prod')
+  OR (SELECT count(*) FROM pg_auth_members WHERE roleid=(SELECT oid FROM pg_roles WHERE rolname='novely_runtime_prod'))<>1
+  OR EXISTS(SELECT FROM pg_auth_members m JOIN pg_roles parent ON parent.oid=m.roleid
+    JOIN pg_roles member_role ON member_role.oid=m.member JOIN pg_roles grantor ON grantor.oid=m.grantor
+    WHERE (parent.rolname='novely_runtime_prod' OR member_role.rolname='novely_runtime_prod')
+      AND NOT (parent.rolname='novely_runtime_prod' AND member_role.rolname='postgres'
+       AND grantor.rolname='supabase_admin' AND m.admin_option AND NOT m.inherit_option AND NOT m.set_option)) THEN
   RAISE EXCEPTION 'STOP: reviewed target/candidate recovery receipt required'; END IF;
 END $pc02_recovery$;
 ALTER ROLE novely_runtime_prod NOLOGIN;

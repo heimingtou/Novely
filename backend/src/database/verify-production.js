@@ -1,4 +1,6 @@
-import { verifySocialPrivileges } from './verify-social-privileges.js';
+import { verifySocialWorkflowPrivileges } from './verify-social-privileges.js';
+import { productionFunctionEvidence } from './production-canonical.js';
+import { verifyProductionPlatformTrust } from './production-platform-trust.js';
 import { verifyAggregatePrivileges } from './verify-social-staging.js';
 import { PRODUCTION_PROFILE, PRODUCTION_TARGET } from '../config/production.js';
 import { readFileSync } from "node:fs";
@@ -31,7 +33,12 @@ export async function verifyProductionConnection(client, config, { plan = produc
       WHERE d.datname=current_database() AND a.grantee=0 AND a.privilege_type='TEMPORARY') AS public_temp,
     EXISTS(SELECT FROM pg_database d,LATERAL aclexplode(COALESCE(d.datacl,acldefault('d',d.datdba))) a
       WHERE d.datname=current_database() AND a.grantee=0 AND a.privilege_type='CONNECT') AS public_connect,
-    EXISTS(SELECT FROM pg_auth_members WHERE member=r.oid OR roleid=r.oid) AS membership,
+    EXISTS(SELECT FROM pg_auth_members m JOIN pg_roles parent ON parent.oid=m.roleid
+      JOIN pg_roles member_role ON member_role.oid=m.member JOIN pg_roles grantor ON grantor.oid=m.grantor
+      WHERE (m.member=r.oid OR m.roleid=r.oid) AND NOT (m.roleid=r.oid AND parent.rolname='novely_runtime_prod'
+       AND member_role.rolname='postgres' AND grantor.rolname='supabase_admin'
+       AND m.admin_option AND NOT m.inherit_option AND NOT m.set_option)) AS membership,
+    (SELECT count(*)::integer FROM pg_auth_members WHERE roleid=r.oid) AS incoming_memberships,
     EXISTS(SELECT FROM pg_database d WHERE d.datdba=r.oid)
       OR EXISTS(SELECT FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relowner=r.oid AND n.nspname !~ '^pg_')
       OR EXISTS(SELECT FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE p.proowner=r.oid AND n.nspname !~ '^pg_')
@@ -41,7 +48,7 @@ export async function verifyProductionConnection(client, config, { plan = produc
     || ![null,'',PRODUCTION_TARGET.projectRef].includes(r.project_ref)
     || r.path.replaceAll(" ", "") !== "pg_catalog,public,pg_temp" || r.ro !== "off" || r.timezone !== "UTC" || r.timeout !== "15s"
     || r.rolcanlogin !== true || r.rolconnlimit !== 5 || r.temp !== true || r.public_temp !== true || r.public_connect !== true
-    || r.database_connect !== true || r.database_create !== false
+    || r.database_connect !== true || r.database_create !== false || r.incoming_memberships !== 1
     || ![r.rolsuper,r.rolbypassrls,r.rolcreatedb,r.rolcreaterole,r.rolreplication,r.rolinherit,r.membership,r.ownership].every(value=>value===false)) fail();
   phase = "proposal";
   for (const [path, hash] of Object.entries(plan.sqlSha256)) {
@@ -95,9 +102,11 @@ export async function verifyProductionConnection(client, config, { plan = produc
   phase = "fns";
   const { rows: fns } = await client.query(`SELECT p.proname AS name,pg_get_function_identity_arguments(p.oid) AS args,
     pg_get_userbyid(p.proowner) AS owner,p.prosecdef AS "securityDefiner",p.prorettype::regtype::text AS "returnType",
-    encode(sha256(convert_to(pg_get_functiondef(p.oid),'UTF8')),'hex') AS "definitionSha256"
+    encode(sha256(convert_to(pg_get_functiondef(p.oid),'UTF8')),'hex') AS "definitionSha256",
+    pg_get_functiondef(p.oid) AS definition
     FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.prokind='f' ORDER BY p.proname`);
-  if (!isDeepStrictEqual(fns, plan.reviewedPublicFunctions)) fail();
+  const functionEvidence=fns.map(fn=>productionFunctionEvidence(fn,plan.reviewedPublicFunctions.find(expected=>expected.name===fn.name)));
+  if (!isDeepStrictEqual(functionEvidence.map(e=>e.descriptor), plan.reviewedPublicFunctions)) fail();
   phase = "events";
   const { rows: events } = await client.query(`SELECT e.evtname AS name,e.evttags AS tags,e.evtevent AS event,
     n.nspname AS schema,e.evtenabled AS enabled,p.proname AS function,pg_get_userbyid(p.proowner) AS owner,
@@ -141,7 +150,11 @@ export async function verifyProductionConnection(client, config, { plan = produc
   phase = "preserved-security";
   const { rows: [preserved] } = await client.query(readFileSync(new URL("../../scripts/sql/production-preserved-security.sql", import.meta.url), "utf8"));
   if (preserved?.fingerprint !== plan.preservedSecuritySha256) fail();
-  await verifyAggregatePrivileges(client, fail, plan.target.role); await verifySocialPrivileges(client, plan.socialFunctions, plan.target.role);
+  await verifyAggregatePrivileges(client, fail, plan.target.role);
+  await verifySocialWorkflowPrivileges(client, plan.socialFunctions, plan.target.role);
+  phase='platform-trust';
+  await verifyProductionPlatformTrust(client,plan.platformTrust);
+  return {functionEvidence:functionEvidence.map(({descriptor,...evidence})=>({name:descriptor.name,...evidence}))};
 }
 
 
@@ -166,6 +179,9 @@ export function assertProductionPlan(plan) {
     || !plan.platformEventTriggers.every(event=>hash(event.definition_sha256))
     || !Array.isArray(plan.reviewedPublicFunctions) || plan.reviewedPublicFunctions.length!==15
     || !plan.reviewedPublicFunctions.every(fn=>hash(fn.definitionSha256))
+    || plan.platformTrust?.status!=='APPROVED_INDEPENDENT_REVIEW' || plan.platformTrust.projectRef!==PRODUCTION_TARGET.projectRef
+    || !hash(plan.platformTrust.identitySha256) || !hash(plan.platformTrust.evidenceReceiptSha256)
+    || !/^[a-f0-9]{40}$/.test(plan.platformTrust.sourceGitSha ?? '')
     || !Array.isArray(plan.transitionTables) || plan.transitionTables.length!==21
     || Object.keys(plan.sqlSha256 ?? {}).length!==4 || !Object.values(plan.sqlSha256).every(hash)) fail();
 }

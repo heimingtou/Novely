@@ -62,6 +62,10 @@ snapshot AS (
   'memberships',(SELECT jsonb_agg(to_jsonb(x) ORDER BY x.member,x.role,x.grantor,x.admin_option,x.inherit_option,x.set_option) FROM (
    SELECT member.rolname AS member,role.rolname AS role,pg_get_userbyid(m.grantor) AS grantor,m.admin_option,m.inherit_option,m.set_option
    FROM pg_auth_members m JOIN pg_roles member ON member.oid=m.member JOIN pg_roles role ON role.oid=m.roleid
+   -- Exclude only the net-new, separately audited management edge. All other
+   -- incoming/outgoing memberships remain in the preservation fingerprint.
+   WHERE NOT (role.rolname='novely_runtime_prod' AND member.rolname='postgres'
+    AND pg_get_userbyid(m.grantor)='supabase_admin' AND m.admin_option AND NOT m.inherit_option AND NOT m.set_option)
   ) x),
   'settings',(SELECT jsonb_agg(to_jsonb(x) ORDER BY x.role,x.database) FROM (
    -- Never return platform secret GUC values (e.g. PostgREST signing material).

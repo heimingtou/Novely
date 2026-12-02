@@ -1,5 +1,9 @@
 import {isDeepStrictEqual} from 'node:util';
 export async function verifySocialPrivileges(client,expected,runtimeRole){
+ await verifySocialWorkflowPrivileges(client,expected,runtimeRole);
+ await verifySocialSchemaTrust(client,expected,runtimeRole);
+}
+export async function verifySocialWorkflowPrivileges(client,expected,runtimeRole){
  const fail=()=>{throw Error('Social workflow admission rejected');};
  for(const f of expected){
   const {rows:[actual]}=await client.query(`SELECT pg_get_userbyid(p.proowner) AS owner,p.prosecdef AS definer,p.proconfig AS settings,p.proargnames AS names,
@@ -10,6 +14,9 @@ export async function verifySocialPrivileges(client,expected,runtimeRole){
   const {rows:[leak]}=await client.query(`SELECT EXISTS(SELECT FROM pg_roles r JOIN pg_proc p ON p.oid=$1::regprocedure WHERE r.rolname<>$2 AND r.oid<>p.proowner AND has_function_privilege(r.oid,p.oid,'EXECUTE') AND (r.rolname IN ('anon','authenticated','service_role','authenticator') OR (NOT r.rolsuper AND NOT pg_has_role(r.oid,p.proowner,'USAGE')))) AS bad`,[f.signature,runtimeRole]);
   if(leak.bad)fail();
  }
+}
+async function verifySocialSchemaTrust(client,expected,runtimeRole){
+ const fail=()=>{throw Error('Social workflow admission rejected');};
  // public is in the definer path because legacy INVOKER triggers use bare
  // relation names. Trust only reviewed owners/platform administrators, never
  // infer trust from NOLOGIN, NOINHERIT, BYPASSRLS or an owner membership.

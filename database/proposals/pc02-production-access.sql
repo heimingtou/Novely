@@ -398,8 +398,14 @@ BEGIN
   OR has_database_privilege('novely_runtime_prod',current_database(),'CREATE')
   OR has_column_privilege('novely_runtime_prod','public.users','role','UPDATE')
   OR has_table_privilege('novely_runtime_prod','public.novels','INSERT')
-  OR EXISTS(SELECT FROM pg_auth_members WHERE member=(SELECT oid FROM pg_roles WHERE rolname='novely_runtime_prod')
-    OR roleid=(SELECT oid FROM pg_roles WHERE rolname='novely_runtime_prod'))
+  -- Supabase PG16+ gives the creating postgres administrator one management
+  -- edge, granted by supabase_admin. It grants neither INHERIT nor SET.
+  OR (SELECT count(*) FROM pg_auth_members WHERE roleid=(SELECT oid FROM pg_roles WHERE rolname='novely_runtime_prod'))<>1
+  OR EXISTS(SELECT FROM pg_auth_members m JOIN pg_roles parent ON parent.oid=m.roleid
+    JOIN pg_roles member_role ON member_role.oid=m.member JOIN pg_roles grantor ON grantor.oid=m.grantor
+    WHERE (parent.rolname='novely_runtime_prod' OR member_role.rolname='novely_runtime_prod')
+      AND NOT (parent.rolname='novely_runtime_prod' AND member_role.rolname='postgres'
+       AND grantor.rolname='supabase_admin' AND m.admin_option AND NOT m.inherit_option AND NOT m.set_option))
   OR EXISTS(SELECT FROM pg_class c WHERE c.relnamespace='public'::regnamespace
    AND CASE WHEN c.relkind='S' THEN has_sequence_privilege('novely_runtime_prod',c.oid,'USAGE,SELECT,UPDATE')
     WHEN c.relkind IN ('r','p','v','m','f') THEN has_table_privilege('novely_runtime_prod',c.oid,'SELECT,INSERT,UPDATE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN') ELSE false END) THEN

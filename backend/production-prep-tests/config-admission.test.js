@@ -67,7 +67,21 @@ test('candidate artifacts pin reviewed source rights/functions without accepting
   }
   assert.equal(productionPlan.columns.genres.SELECT.includes('description'),false);
   assert.equal(productionPlan.columns.users.UPDATE.includes('role'),false);assert.equal(productionPlan.columns.novels.INSERT,undefined);
-  for(const [path,expected] of Object.entries(productionPlan.sqlSha256))assert.equal(createHash('sha256').update(readFileSync(path)).digest('hex'),expected,path);
+  // PC02.3A has unapproved membership-guard candidates. Their review inventory
+  // binds exact bytes but cannot authorize runtime or replace the trusted plan.
+  const candidate=JSON.parse(readFileSync('database/proposals/pc02-3a-candidate-review.json','utf8'));
+  assert.equal(candidate.status,'PENDING_INDEPENDENT_REVIEW');assert.equal(candidate.notForRuntime,true);
+  assert.equal(candidate.activationEligible,false);assert.throws(()=>assertProductionPlan(productionPlan),/review pending/);
+  assert.deepEqual(Object.keys(candidate.artifacts).sort(),Object.keys(productionPlan.sqlSha256).sort());
+  const changed=[];
+  for(const [path,expected] of Object.entries(productionPlan.sqlSha256)){
+    const actual=createHash('sha256').update(readFileSync(path)).digest('hex');
+    assert.equal(candidate.artifacts[path].reviewedBaselineSha256,expected,path);
+    assert.equal(candidate.artifacts[path].candidateSha256,actual,path);
+    if(actual!==expected)changed.push(path);
+  }
+  assert.deepEqual(changed.sort(),['database/proposals/pc02-production-access.sql','database/proposals/pc02-production-recovery.sql',
+    'backend/scripts/sql/production-preserved-security.sql'].sort());
   const sql=readFileSync('database/proposals/pc02-production-access.sql','utf8');
   assert.match(sql,/CREATE ROLE novely_runtime_prod NOLOGIN NOINHERIT NOSUPERUSER/);
   assert.equal((sql.match(/CREATE FUNCTION public\./g)??[]).length,7);

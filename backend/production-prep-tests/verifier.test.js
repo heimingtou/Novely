@@ -5,6 +5,7 @@ import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {productionPlan,assertProductionPlan,verifyProductionConnection} from '../src/database/verify-production.js';
 import {parseDatabaseConfig} from '../src/config/database.js';
+import {platformFixture,platformReview} from './platform-trust.fixture.js';
 
 // Explicit synthetic catalog for unit coverage of the NEW verifier only.
 // Never injected into runtime, Prisma, an admitted pool or any real connection.
@@ -15,6 +16,12 @@ function fixture(change=(stage,rows)=>rows){
   plan.connectionBudget={...plan.connectionBudget,status:'APPROVED_MEASURED_SINGLE_INSTANCE',backendInstances:1};
   plan.platformEventTriggers=Array.from({length:6},(_,i)=>({name:'synthetic_platform_'+i,definition_sha256:digest(i)}));
   plan.preservedSecuritySha256=digest('preserved');
+  const platform=platformFixture();plan.platformTrust=platformReview(platform);
+  // Candidate SQL bytes are unapproved in the checked-in runtime plan. Only
+  // this explicit synthetic plan tests the updated verifier traversal.
+  for(const path of Object.keys(plan.sqlSha256))plan.sqlSha256[path]=createHash('sha256').update(readFileSync(path)).digest('hex');
+  const definitions=new Map(plan.reviewedPublicFunctions.map(f=>[f.name,`SYNTHETIC UNIT DEFINITION ${f.name}`]));
+  for(const f of plan.reviewedPublicFunctions)f.definitionSha256=createHash('sha256').update(definitions.get(f.name)).digest('hex');
   const catalog={tables:plan.transitionTables.map(name=>({name})),columns:[],constraints:[],indexes:[],triggers:[],sequences:plan.sequenceNames.map(sequencename=>({sequencename}))};
   for(const key of Object.keys(plan.schemaHashes))plan.schemaHashes[key]=digest(catalog[key]);
   const ca=JSON.parse(readFileSync(new URL('./public-ca.fixture.json',import.meta.url))).pem;
@@ -25,11 +32,11 @@ function fixture(change=(stage,rows)=>rows){
   const client={connection:{stream:{encrypted:true,authorized:true}},async query(sql,args=[]){
     let stage,rows;
     if(sql.includes('net_new_policies(table_name,policy_name)')){stage='preserved';rows=[{fingerprint:plan.preservedSecuritySha256}];}
-    else if(sql.includes('WITH untrusted AS')){stage='trust';rows=[{public_create:false,unsafe_path:false,runtime_exists:true}];}
+    else if(sql.includes('AS production_trust')){stage='trust';rows=[{production_trust:structuredClone(platform)}];}
     else if(sql.includes('current_setting(\'default_transaction_read_only\')')){
       stage='identity';rows=[{db:'postgres',role:target.role,version:170012,project_ref:null,path:'pg_catalog,public,pg_temp',ro:'off',timezone:'UTC',timeout:'15s',
         database_connect:true,database_create:false,
-        rolcanlogin:true,rolconnlimit:5,temp:true,public_temp:true,public_connect:true,rolsuper:false,rolbypassrls:false,rolcreatedb:false,rolcreaterole:false,rolreplication:false,rolinherit:false,membership:false,ownership:false}];
+        rolcanlogin:true,rolconnlimit:5,temp:true,public_temp:true,public_connect:true,rolsuper:false,rolbypassrls:false,rolcreatedb:false,rolcreaterole:false,rolreplication:false,rolinherit:false,membership:false,incoming_memberships:1,ownership:false}];
     }else if(sql.includes('AS delegated')){stage='grant-options';rows=[{delegated:false}];}
     else if(sql.includes('SELECT nspname,has_schema_privilege')){stage='schemas';rows=[{nspname:'public',usage:true,create:false}];}
     else if(sql.includes('SELECT tablename FROM pg_tables')){stage='tables';rows=plan.transitionTables.map(tablename=>({tablename}));}
@@ -43,7 +50,7 @@ function fixture(change=(stage,rows)=>rows){
       }
     }else if(sql.includes('AS del,')){stage='rights';rows=plan.transitionTables.map(table=>({schema:'public',table,del:plan.deleteTables.includes(table),broad:false,extra:false}));}
     else if(sql.includes('has_sequence_privilege')){stage='sequences';rows=[{extra:false}];}
-    else if(sql.includes('p.proname AS name,pg_get_function_identity_arguments')){stage='functions';rows=structuredClone(plan.reviewedPublicFunctions);}
+    else if(sql.includes('p.proname AS name,pg_get_function_identity_arguments')){stage='functions';rows=plan.reviewedPublicFunctions.map(f=>({...f,definition:definitions.get(f.name)}));}
     else if(sql.includes('FROM pg_event_trigger')){stage='events';rows=structuredClone(plan.platformEventTriggers);}
     else if(sql.includes('SELECT relname,relrowsecurity')){stage='rls';rows=['users','profiles','follows','novels','reviews'].map(relname=>({relname,relrowsecurity:true}));}
     else if(sql.includes('FROM pg_policies WHERE')){stage='policies';rows=JSON.parse(readFileSync('backend/src/database/production-policies.json'));}
@@ -87,7 +94,7 @@ for(const stage of ['identity','schemas','tables','columns','rights','grant-opti
       else if(stage==='preserved')rows[0].fingerprint=digest('drift');
       else if(stage==='promotion-leak')rows[0].unexpected=true;
       else if(stage==='function-leak')rows[0].bad=true;
-      else if(stage==='trust')rows[0].unsafe_path=true;
+      else if(stage==='trust')rows[0].production_trust.schema.public_create=true;
       else if(stage==='promotion')rows[0].executable=false;
       else if(stage==='workflow-definition')rows[0].settings=['search_path=public'];
       else rows=[];
@@ -111,4 +118,10 @@ test('new verifier rejects database CREATE, missing CONNECT proof or role member
     await assert.rejects(()=>verifyProductionConnection(f.client,f.config,{plan:f.plan}),/identity/);
     assert.deepEqual(f.calls,['identity']);
   }
+});
+
+test('automatic management edge requires independent platform review; checked-in plan stays disabled',()=>{
+  assert.throws(()=>assertProductionPlan(productionPlan),/review pending/);
+  const f=fixture();delete f.plan.platformTrust;
+  assert.throws(()=>assertProductionPlan(f.plan),/review pending/);
 });

@@ -2,9 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
+import pg from 'pg';
+import {verifySocialPrivileges} from '../src/database/verify-social-privileges.js';
 import {
   productionAdminComplete,stagingCandidateComplete,transaction,TRANSITION_TABLES,
   REQUIRED_INTEGRITY_METRICS,STAGING_ADMISSION_SESSION,socialAuditEvidence,sourceProvenance,
+  canonicalAuditInt8,canonicalAuditRoleNames,
 } from './production-audit.pg17.mjs';
 import {stagingPlan} from '../src/database/verify-social-staging.js';
 
@@ -189,4 +192,81 @@ test('work payload cannot forge verified identity/TLS/window',async()=>{
 test('provenance identifies current source bytes, not historical execution',()=>{
   const p=sourceProvenance();assert.match(p.sourceGitSha,/^[a-f0-9]{40}$/);assert.match(p.runnerSha256,/^[a-f0-9]{64}$/);
   assert.ok(p.runnerGitStatus);assert.equal(p.receiptPath,null);assert.ok(p.limitation);
+});
+
+// Shapes observed in RO1 PG17 receipts, with synthetic hashes/identities only.
+// name[] has no default pg text parser; text[] does. Raw receipt seals stay raw.
+function wireReceipt(build,payload,roles='{anon,authenticated,postgres}'){
+  const r=build(),d=payload(r);
+  d.storage.buckets.forEach(bucket=>bucket.file_size_limit='2097152');
+  d.metadata.counts.public_functions=1;
+  if(d.counts)d.counts.public_functions=1;
+  d.metadata.functions=[{signature:'synthetic_trigger()',owner:'postgres',security_definer:false,
+    volatility:'v',language:'plpgsql',settings:null,runtime_execute:true,
+    definition_sha256:hash('synthetic function'),effective_execute_roles:roles,acl:[]}];
+  seal(d.metadata);
+  d.socialAudit=socialAuditEvidence(d.metadata,build===production?'OBSERVED_NOT_CANDIDATE':'PASS');
+  return r;
+}
+for(const [name,build,complete,payload] of cases){
+  test(`${name}: PG17 int8/name[] receipt replays without modifying raw seals`,()=>{
+    const r=wireReceipt(build,payload),before=JSON.stringify(r);
+    assert.equal(complete(r),true);assert.equal(JSON.stringify(r),before);
+  });
+  test(`${name}: future explicit text[] agrees with historical name[]`,()=>{
+    const r=wireReceipt(build,payload,['anon','authenticated','postgres']);
+    assert.equal(complete(r),true);
+  });
+  test(`${name}: raw hash mismatch is rejected before type interpretation`,()=>{
+    const r=wireReceipt(build,payload);
+    payload(r).metadata.functions[0].effective_execute_roles='{postgres}';
+    assert.equal(complete(r),false);
+  });
+  for(const value of [undefined,{},42,'postgres','{postgres,}','{{postgres}}','{NULL}','{"unterminated}',
+    '{postgres,postgres}',[null],[''],['postgres',42],['x'.repeat(64)]]){
+    test(`${name}: malformed/missing role wire shape ${JSON.stringify(value)} fails closed`,()=>{
+      const r=wireReceipt(build,payload,value);
+      // Explicit undefined exercises missing evidence, not wireReceipt's default.
+      if(value===undefined){delete payload(r).metadata.functions[0].effective_execute_roles;
+        seal(payload(r).metadata);payload(r).socialAudit=socialAuditEvidence(payload(r).metadata,
+          name==='Production'?'OBSERVED_NOT_CANDIDATE':'PASS');}
+      assert.equal(complete(r),false);
+    });
+  }
+  for(const value of [undefined,{},true,'',' 2097152','+2097152','02','2e6','1.0','-1',
+    '9223372036854775808',9007199254740992,NaN,Infinity]){
+    test(`${name}: invalid int8 ${String(value)} fails closed`,()=>{
+      const r=wireReceipt(build,payload);payload(r).storage.buckets[0].file_size_limit=value;
+      assert.equal(complete(r),false);
+    });
+  }
+}
+test('canonical int8 retains full precision and only permits nonnegative PG int8',()=>{
+  for(const value of [0,'0',2097152,'2097152','9007199254740993','9223372036854775807'])
+    assert.equal(canonicalAuditInt8(value),String(value));
+  assert.equal(canonicalAuditInt8(-1),null);
+});
+test('canonical name[] handles quoted role names and escapes without scalar coercion',()=>{
+  assert.deepEqual(canonicalAuditRoleNames('{}'),[]);
+  assert.deepEqual(canonicalAuditRoleNames('{postgres,"comma,role","quote\\"role","back\\\\slash","NULL"}'),
+    ['postgres','comma,role','quote"role','back\\slash','NULL']);
+  assert.deepEqual(canonicalAuditRoleNames(['postgres']),['postgres']);
+  assert.equal(canonicalAuditRoleNames('[1:1]={postgres}'),null);
+  assert.equal(canonicalAuditRoleNames('{""}'),null);
+});
+test('installed pg text parsers reproduce the observed OID 20/1003/1009 shapes',()=>{
+  assert.equal(pg.types.getTypeParser(20)('2097152'),'2097152');
+  assert.equal(pg.types.getTypeParser(1003)('{anon,postgres}'),'{anon,postgres}');
+  assert.deepEqual(pg.types.getTypeParser(1009)('{anon,postgres}'),['anon','postgres']);
+});
+test('observed CLI trust finding remains rejected; typing fix grants no trust exception',async()=>{
+  const queries=[];
+  // Same schema-only predicate used before workflow creation; no real DB calls.
+  const client={async query(sql,parameters){queries.push({sql,parameters});
+    return {rows:[{public_create:false,runtime_exists:true,unsafe_path:true}]};}};
+  await assert.rejects(()=>verifySocialPrivileges(client,[],'novely_runtime_prod'),/admission rejected/);
+  assert.equal(queries.length,1);
+  assert.ok(!queries[0].parameters[1].includes('cli_login_postgres'));
+  for(const capability of ["'USAGE'","'SET'","'MEMBER WITH ADMIN OPTION'"])
+    assert.ok(queries[0].sql.includes(capability));
 });

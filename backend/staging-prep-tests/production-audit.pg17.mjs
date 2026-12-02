@@ -35,6 +35,34 @@ const digest=value=>createHash('sha256').update(JSON.stringify(value)).digest('h
 const isHash=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
 const isCount=value=>Number.isSafeInteger(value)&&value>=0;
 const isCountText=value=>typeof value==='string'&&/^(0|[1-9]\d*)$/.test(value);
+// pg leaves int8 (OID 20) as decimal text and name[] (OID 1003) as array
+// text. Validate those wire shapes without Number rounding or changing the
+// raw metadata/social digests in a historical receipt. No global pg parsers.
+export function canonicalAuditInt8(value){
+  const text=isCount(value)?String(value):value;
+  return isCountText(text)&&text.length<=19&&BigInt(text)<=9223372036854775807n?text:null;
+}
+export function canonicalAuditRoleNames(value){
+  let roles=value;
+  if(typeof value==='string'){
+    if(!value.startsWith('{')||!value.endsWith('}'))return null;
+    const body=value.slice(1,-1),token=/"(?:[^"\\]|\\.)*"|(?:[^{},"\\\s]|\\.)+/y;
+    roles=[];
+    for(let offset=0;offset<body.length;){
+      token.lastIndex=offset;
+      const match=token.exec(body);
+      if(!match||match[0]==='NULL')return null;
+      const item=match[0],quoted=item.startsWith('"');
+      roles.push((quoted?item.slice(1,-1):item).replace(/\\(.)/gs,'$1'));
+      offset=token.lastIndex;
+      if(offset===body.length)break;
+      if(body[offset]!==','||++offset===body.length)return null;
+    }
+  }
+  return Array.isArray(roles)&&roles.every(role=>typeof role==='string'&&role.length>0
+    &&!role.includes('\0')&&Buffer.byteLength(role,'utf8')<=63)
+    &&new Set(roles).size===roles.length?[...roles]:null;
+}
 const fields=(value,keys)=>value!==null&&typeof value==='object'&&keys.every(key=>Object.hasOwn(value,key));
 const sameNames=(actual,expected)=>Array.isArray(actual)&&actual.length===expected.length
   &&[...actual].sort().every((name,index)=>name===[...expected].sort()[index]);
@@ -356,7 +384,7 @@ async function catalogSummary(client,roleName){
     p.prosecdef AS security_definer,p.provolatile AS volatility,l.lanname AS language,p.proconfig AS settings,
     encode(sha256(convert_to(pg_get_functiondef(p.oid),'UTF8')),'hex') AS definition_sha256,
     has_function_privilege($1,p.oid,'EXECUTE') AS runtime_execute,
-    ARRAY(SELECT r.rolname FROM pg_roles r WHERE has_function_privilege(r.oid,p.oid,'EXECUTE')
+    ARRAY(SELECT r.rolname::text FROM pg_roles r WHERE has_function_privilege(r.oid,p.oid,'EXECUTE')
       ORDER BY r.rolname) AS effective_execute_roles,
     COALESCE((SELECT json_agg(json_build_object('role',CASE WHEN a.grantee=0 THEN 'PUBLIC'
       ELSE pg_get_userbyid(a.grantee) END,'privilege',a.privilege_type,'grantable',a.is_grantable)
@@ -596,7 +624,7 @@ function hasRequiredStorageEvidence(storage){
     &&sameNames(storage.buckets.map(bucket=>bucket.name),['avatars','covers'])
     &&storage.buckets.every(bucket=>typeof bucket.public==='boolean'&&isCount(bucket.object_count)
       &&fields(bucket,['file_size_limit','allowed_mime_types'])
-      &&(bucket.file_size_limit===null||isCount(bucket.file_size_limit))
+      &&(bucket.file_size_limit===null||canonicalAuditInt8(bucket.file_size_limit)!==null)
       &&(bucket.allowed_mime_types===null||Array.isArray(bucket.allowed_mime_types)
         &&bucket.allowed_mime_types.every(mime=>typeof mime==='string')))
     &&Array.isArray(storage.rls)
@@ -654,7 +682,7 @@ function metadataComplete(metadata){
       'can_insert','can_update','can_delete','extra_privileges','sequence_rights']))
     &&metadata.functions.length===metadata.counts.public_functions
     &&metadata.functions.every(fn=>fields(fn,['signature','owner','security_definer','volatility','language','settings','runtime_execute'])
-      &&isHash(fn.definition_sha256)&&Array.isArray(fn.effective_execute_roles)&&Array.isArray(fn.acl))
+      &&isHash(fn.definition_sha256)&&canonicalAuditRoleNames(fn.effective_execute_roles)!==null&&Array.isArray(fn.acl))
     &&metadata.policies.length===metadata.counts.policies
     &&metadata.eventTriggers.length===metadata.counts.event_triggers
     &&metadata.schemas.some(schema=>schema.nspname==='public'&&fields(schema,['owner','runtime_usage','runtime_create','public_create']))

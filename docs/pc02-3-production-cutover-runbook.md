@@ -5,6 +5,15 @@ deploy Express, merge main hoặc thay Vercel. D01–D08 là approval thiết k�
 activation cần review SQL/admission, phạm vi probes và approval thực thi riêng.
 Giữ website `https://novely-two.vercel.app` và Supabase Production hiện có.
 
+PC02.3A Final Resolution: hướng thiết kế D09–D12 và targeted READ ONLY supplement
+đã được duyệt; **chưa duyệt activation**. Xem
+[final blocker resolution](pc02-3a-blocker-resolution.md#9-final-resolution--d09d12).
+`database/proposals/pc02-3a-candidate-review.json` chỉ là inventory CHƯA DUYỆT,
+không được runtime import hoặc dùng thay trusted `production-plan.json`.
+Ba SQL artifacts đã đổi guard local nên hashes cũ trong trusted plan cố ý chưa
+khớp candidate. Review exact bytes/provenance trước khi cập nhật baseline;
+không đổi APPROVED status/hash bằng công cụ tự động để vượt gate.
+
 ## Gate 0 — Review và điều kiện trước khi ghi
 
 - [ ] Chốt hosting/HTTPS origin Express và cơ chế secret injection server-only.
@@ -32,6 +41,17 @@ Giữ website `https://novely-two.vercel.app` và Supabase Production hiện có
   đề xuất, **chưa phải số đo Production**. Xác nhận một instance, không overlap
   khi restart/rolling deploy. Nếu budget không đủ: dừng, review cấu hình mới;
   không tăng limits/deadlines tự động. Giữ acquisition12s/admission6s/execution5s.
+  Dashboard supplement đã xác nhận Nano/pool15/user/database/max clients200;
+  RO5 max60, reserved3+0 cho ordinary ceiling57. Pool5 phù hợp từng limit nhưng
+  capacity vẫn PENDING: cần server-wide usage/peak, shared Supavisor client
+  usage/peak, các concurrent budgets khác và margin do owner chấp thuận. Xem
+  [capacity assessment](pc02-3a-blocker-resolution.md#98-dashboard-capacity-supplement--chưa-đủ-điều-kiện-pass).
+  Dashboard bổ sung: current7/60 và Live9/60, visual peak24h<15 chưa exact;
+  commitment1.2GB/SEVERE cần resource evidence riêng dù connections thấp.
+  Metrics GET discovery + optional minute sampling mới là proposal, chưa được
+  phép gọi API/đọc key; xem mục9.10 của báo cáo. Không yêu cầu nâng gói hoặc cài
+  monitoring stack chỉ để đóng local candidate. Capacity/memory gates chỉ chặn
+  activation, không chặn commit source candidate đang disabled/PENDING.
 - [ ] Chốt window, người apply/recovery và cách kiểm soát concurrent writes của
   website cũ. Không tự pause Vercel. CREATE POLICY có thể cần khóa ngắn: bounded
   lock_timeout5s; nếu không có window an toàn hoặc lock timeout thì ROLLBACK.
@@ -50,7 +70,9 @@ Giữ website `https://novely-two.vercel.app` và Supabase Production hiện có
    target, kiểm tables/FK/indexes/triggers/content sync, row counts/fingerprints
    và sequence state. Không restore lên source hoặc Supabase. Không dùng dump
    27/11 thay backup mới. Ưu tiên PG17 để so canonical definitions; PG18 có NOT NULL
-   catalog khác và Local legacy dump CRLF. Không sửa Production hashes để bỏ qua.
+   catalog khác và Local legacy dump CRLF. PC02.3A còn chứng minh PG18 reparsing
+   bốn CHECK chuyển cast varchar[]→text[] sang cast từng phần tử, cùng truth values.
+   Không bỏ constraints/casts hoặc normalize catalog tùy ý để bỏ qua mismatch.
    Tái sử dụng cách backup/restore đã review trong
    [Supabase runbook](supabase-deployment-runbook.md); không chạy lại migration/
    DDL BE02.4, `database/schema.sql`19 bảng hoặc reference snapshot lên Production.
@@ -71,6 +93,13 @@ Giữ website `https://novely-two.vercel.app` và Supabase Production hiện có
    preserved security digest, receipt hash/reviewer/SHA và measured budget vào
    manifest. Giữ nullable TEXT description, không thêm SELECT description cho
    new runtime chỉ để phục vụ chatbot. Chatbot vẫn dùng server adapter hiện có.
+   Review riêng platformTrust attestation: project, source SHA, evidence receipt
+   SHA và identity digest bind attributes/grantor/edges của CLI và administrative
+   roots. Current live catalog chỉ STRUCTURAL_MATCH_PENDING_INDEPENDENT_REVIEW;
+   operator/lifecycle provenance và baseline cần reviewer độc lập xác nhận.
+   Khi có canonical function evidence, giữ raw SHA bên cạnh canonical SHA: chỉ
+   sáu legacy bodies được thay CRLF separators thành LF và vẫn phải khớp reviewed
+   hash; không trim/format SQL, không đổi literal, header hoặc definer properties.
    Placeholder SQL `__REVIEWED_PRESERVED_SECURITY_SHA256__` phải được thay bằng
    baseline **đã review**, và raw SQL/artifact hashes phải được review lại.
 7. Chỉ đánh dấu review/budget approved khi evidence thật đầy đủ; không đổi status
@@ -97,16 +126,22 @@ Giữ website `https://novely-two.vercel.app` và Supabase Production hiện có
 4. Trước COMMIT audit exact candidate: 21 tables, **45 policies** (44 new + 1
    Foundation), **15 public functions** (7 new + 8 legacy), 156 column actions,
    13 DELETE grants, zero sequence/CREATE/REFERENCES/TRUNCATE/MAINTAIN rights.
-   No database CREATE, incoming/outgoing membership hoặc GRANT OPTION.
+   No database CREATE hoặc GRANT OPTION. Cấm mọi outgoing runtime membership;
+   chỉ một incoming management edge postgres→novely_runtime_prod, grantor
+   supabase_admin, ADMIN=true/INHERIT=false/SET=false. Không revoke edge platform.
    No direct INSERT novels, UPDATE users.role hoặc direct interaction counters.
    Seven definers owner postgres; exact bodies/arguments/settings/direct and
    effective EXECUTE, no anon/authenticated/service_role/authenticator access.
-   Run unchanged Social schema-trust predicate, including PUBLIC, inherited,
-   SET ROLE and ADMIN OPTION paths; preserve platform capabilities without
-   whitelisting new roles. Verify own-only Library policies have no broad union.
+   Social workflow body/ACL verifier giữ nguyên. Production dùng trust predicate
+   riêng với independently reviewed identity attestation và full capability
+   matrix; kiểm PUBLIC/inherited/SET/ADMIN và combined paths của mọi untrusted
+   role. Local/Staging schema-trust guard giữ nguyên; không whitelist theo tên.
+   Verify own-only Library policies have no broad union.
 5. Verify all preserved-security metadata still matches baseline, including
    `novely_backend` settings/grants, old function ACL/default ACL, Foundation
    policy, schema/database grants and platform events. No `rls_auto_enable` copy.
+   Preserved recipe chỉ projection đúng net-new management edge nói trên, sau
+   khi audit exact edge độc lập; các memberships khác vẫn phải giữ nguyên.
    Any mismatch: ROLLBACK and confirm baseline, never auto-repair.
 6. Credential provisioning is a separate approved step in the same controlled
    process: random runtime password in memory, external env with restricted ACL;
@@ -160,6 +195,8 @@ Giữ website `https://novely-two.vercel.app` và Supabase Production hiện có
   functions and exact grants/settings. No DROP OWNED, CASCADE, global REVOKE,
   resetting sequences or deleting/recalculating business data. Do not broaden
   recovery if dependencies drift or an unrelated role gained a dependency.
+  Recovery guard cũng yêu cầu đúng management edge ADMIN-only; nếu thêm SET,
+  INHERIT, incoming hoặc outgoing edge khác thì dừng trước bất kỳ NOLOGIN/DROP.
 - Check baseline/security metadata after inverse before COMMIT recovery. Keep old
   website active; if frontend was separately deployed, use its approved previous
   deployment/env rollback. Removing new role cannot revert legitimate user writes.
@@ -195,6 +232,14 @@ signatures ổn định.
 
 SQL RO4/RO5 được đề nghị chạy bằng audit connection riêng, sau external TLS/
 target attestation. Block dưới không chứng minh hostname/project bằng GUC:
+
+RO4 SQL dưới là raw observation predicate cũ, có thể ghi CLI administrative
+SET paths như receipt ban đầu. Không relabel kết quả đó thành trust PASS. Final
+Production classification thu `PRODUCTION_TRUST_SQL` (roles, grantors, full
+capability matrix, settings names và ownership), dùng
+`inspectProductionPlatformEvidence` cho baseline; runtime admission bắt buộc
+`assertProductionPlatformTrust` với approved independent attestation. Không dùng
+baseline phase để bỏ yêu cầu runtime role/management edge sau apply.
 
 ```sql
 BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
