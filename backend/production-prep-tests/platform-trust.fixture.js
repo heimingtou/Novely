@@ -9,7 +9,7 @@ export function platformFixture({baseline=false}={}){
     role('supabase_admin',{rolsuper:true,rolcanlogin:true,public_create:true}),role('pg_database_owner',{public_create:true}),
     role('cli_login_postgres',{rolcanlogin:true,rolvaliduntil:'2026-01-01 00:00:00+00'}),
     ...['anon','authenticated','service_role','authenticator','novely_backend'].map(n=>role(n)),
-    ...(!baseline?[role('novely_runtime_prod',{rolcanlogin:true,rolconnlimit:5})]:[])];
+    ...(!baseline?[role('novely_runtime_prod',{rolcanlogin:true,rolconnlimit:2})]:[])];
   const capabilities=[];
   for(const r of roles)for(const t of roles)if(r!==t)capabilities.push({source:r.rolname,target:t.rolname,
     inherit:r.rolsuper,set_role:r.rolsuper,admin:r.rolsuper});

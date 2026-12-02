@@ -12,15 +12,19 @@
   "livenessPath": "/api/v1/health",
   "readinessPath": "/api/v1/health/ready",
   "readyStatus": 200,
-  "startupGraceSeconds": 60,
+  "startupGraceSeconds": 120,
   "probeIntervalSeconds": 15,
   "probeTimeoutSeconds": 5,
   "terminationGraceSeconds": 20,
   "replicas": 1,
   "nodeProcesses": 1,
-  "maxDatabaseConnections": 5,
-  "rollingOverlap": false,
+  "maxDatabaseConnections": 1,
+  "rollingOverlap": true,
   "productionActivationReady": false,
   "environmentTemplate": ".env.production.example",
-  "instructions": "Hosting operator maps this contract to their platform. Runtime does not parse this file. Read BACKEND_HANDOVER.md before deployment."
+  "instructions": "Render Free candidate: root render.yaml preserves SQL artifacts. No activation before independent approval and resource-budget review. Single process per instance; at most two overlapping instances. See docs/render-free-production-preparation.md.",
+  "maxConcurrentInstances": 2,
+  "aggregateDatabaseConnections": 2,
+  "roleConnectionLimit": 2,
+  "productionBusinessIngress": "closed"
 }

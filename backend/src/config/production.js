@@ -6,3 +6,8 @@ export const PRODUCTION_TARGET = Object.freeze({
   caSha256:'700723581420dd1ac98fd7e9ac529f0ef210eadcaf87fc868a3ad7d114c2f3b7',
 });
 export const PRODUCTION_WEB_ORIGIN = 'https://novely-two.vercel.app';
+
+// Render Free: one process per instance; account for old/new deployment overlap.
+export const PRODUCTION_POOL_MAX = 1;
+export const PRODUCTION_MAX_CONCURRENT_INSTANCES = 2;
+export const PRODUCTION_ROLE_LIMIT = 2;

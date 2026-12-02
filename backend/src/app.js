@@ -14,6 +14,15 @@ export function createApp({ config = loadConfig(), logger = console, getClient, 
   configureJsonSerialization(app);
   app.disable("x-powered-by");
   app.use(createCorsMiddleware(config.corsOrigins));
+  // Default closed even when createApp is supplied an incomplete config.
+  // CORS is not an ingress boundary. Liveness/readiness remain available.
+  app.use((request, response, next) => {
+    if (config.databaseProfile !== 'supabase-social-production'
+      || config.businessIngress === 'pilot'
+      || (['GET','HEAD'].includes(request.method) && /^\/api\/v1\/health(?:\/ready)?\/?$/i.test(request.path))) return next();
+    response.set('Cache-Control','no-store');
+    return response.status(503).json({error:{code:'PRODUCTION_INGRESS_CLOSED',message:'Dịch vụ đang được kiểm tra trước khi mở truy cập.'}});
+  });
   const jsonBody = express.json({ limit: "100kb" });
   app.use((request, response, next) => {
     // Profile PUT owns bounded JSON/multipart parsing AFTER authentication/Origin.

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 
 test('Production BFF: explicit HTTPS allowlist, no fallback/retry, cookie/Origin privacy',async()=>{
-  const saved={env:{...process.env},fetch:globalThis.fetch};
+  const saved={env:{...process.env},fetch:globalThis.fetch,timeout:AbortSignal.timeout};
+  const timeouts=[];AbortSignal.timeout=ms=>{timeouts.push(ms);return saved.timeout(ms);};
   const state={calls:[],writes:[],origin:'https://novely-two.vercel.app',cookie:'synthetic',
     response:()=>new Response(JSON.stringify({data:{ok:true}}),{headers:{'set-cookie':'novely_session=synthetic; Max-Age=86400; Path=/; HttpOnly; SameSite=Lax; Secure'}})};
   globalThis.__pc02Bff=state;
@@ -31,6 +32,7 @@ test('Production BFF: explicit HTTPS allowlist, no fallback/retry, cookie/Origin
       await assert.rejects(authUserRequest('/auth/me'),e=>e.code==='INTEGRATION_CONFIG');assert.equal(state.calls.length,before);
     }
     reset();await authUserRequest('/auth/login',{method:'POST',body:{identifier:'synthetic',password:'synthetic'},mirrorCookie:true});
+    assert.equal(timeouts.at(-1),90000);
     assert.equal(state.calls.at(-1)[0],base+'/api/v1/auth/login');
     assert.equal(state.calls.at(-1)[1].headers.Origin,state.origin);assert.equal(state.calls.at(-1)[1].cache,'no-store');
     assert.equal(state.calls.at(-1)[1].redirect,'error');assert.equal(state.writes.at(-1)[2].secure,true);
@@ -45,7 +47,13 @@ test('Production BFF: explicit HTTPS allowlist, no fallback/retry, cookie/Origin
     state.response=()=>new Response(JSON.stringify({data:{ok:true}}),{headers:{'set-cookie':'novely_session=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax; Secure'}});
     await authUserRequest('/auth/logout',{method:'POST',mirrorCookie:true});assert.equal(state.writes.at(-1)[1],'');
     assert.equal(state.writes.at(-1)[2].secure,true);assert.equal(state.writes.at(-1)[2].maxAge,0);
+    state.response=()=>{throw Error('Synthetic cold start timeout');};before=state.calls.length;
+    await assert.rejects(authUserRequest('/users/2/follow-toggle',{method:'POST'}),e=>e.code==='BACKEND_UNAVAILABLE');
+    assert.equal(state.calls.length,before+1); // no mutation replay after timeout
+    state.response=()=>new Response(JSON.stringify({data:{ok:true}}));
+    reset();Object.assign(process.env,{NOVELY_INTEGRATION_PROFILE:'staging',NOVELY_BACKEND_URL:'http://localhost:4000',NEXT_PUBLIC_SUPABASE_URL:'https://bcttdqldlvqtmepxhxwz.supabase.co'});
+    await authUserRequest('/auth/me');assert.equal(timeouts.at(-1),30000);
     reset();delete process.env.NOVELY_INTEGRATION_PROFILE;
     await assert.rejects(authUserRequest('/auth/me'),e=>e.code==='INTEGRATION_CONFIG'); // old mode never gains Production implicitly
-  }finally{globalThis.fetch=saved.fetch;process.env=saved.env;delete globalThis.__pc02Bff;}
+  }finally{AbortSignal.timeout=saved.timeout;globalThis.fetch=saved.fetch;process.env=saved.env;delete globalThis.__pc02Bff;}
 });

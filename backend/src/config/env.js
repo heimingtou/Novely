@@ -53,8 +53,13 @@ export function loadConfig(environment = process.env) {
     if (environment.SUPABASE_STORAGE_DELETE_OLD) throw new Error('Production old-image deletion remains disabled during cutover.');
   }
 
+  const businessIngress = production ? (environment.PRODUCTION_BUSINESS_INGRESS ?? 'closed') : 'open';
+  if (production && !['closed','pilot'].includes(businessIngress)) {
+    throw new Error('Production ingress must be closed or explicitly approved pilot.');
+  }
+
   // Auth validates this lazily so liveness remains independent of auth credentials.
-  return Object.freeze({ nodeEnv, port, corsOrigins: Object.freeze([...new Set(corsOrigins)]), authSecret: environment.AUTH_SECRET,
+  return Object.freeze({ nodeEnv, port, businessIngress, corsOrigins: Object.freeze([...new Set(corsOrigins)]), authSecret: environment.AUTH_SECRET,
     socialEnabled: production || environment.DATABASE_PROFILE === 'supabase-social-staging' || (environment.DATABASE_PROFILE === 'local-transition' && environment.LOCAL_SOCIAL_ACCESS === 'approved-local'),
     databaseProfile: environment.DATABASE_PROFILE ?? "local", libraryPrivacy: production || ['supabase-library-staging','supabase-social-staging'].includes(environment.DATABASE_PROFILE)
       || (environment.DATABASE_PROFILE === "local-transition" && environment.LOCAL_LIBRARY_PRIVACY === "approved-local"),

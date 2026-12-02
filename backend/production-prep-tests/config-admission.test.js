@@ -23,10 +23,10 @@ const env={NODE_ENV:'production',DATABASE_PROFILE:PRODUCTION_PROFILE,
   SUPABASE_COVER_STORAGE_PROJECT_REF:target.projectRef,SUPABASE_COVER_STORAGE_URL:`https://${target.projectRef}.supabase.co`,SUPABASE_COVER_STORAGE_SECRET_KEY:key};
 const parse=changes=>parseDatabaseConfig({...env,...changes},{readCa:()=>ca});
 
-test('Production uses dedicated strict target/CA/transition client and unchanged singleton budgets',()=>{
+test('Production uses dedicated strict target/CA/transition client and Render pool1 and unchanged timeout budgets',()=>{
   const c=parse();assert.equal(c.client,'transition');assert.equal(c.expectedIdentity.role,'novely_runtime_prod');
   assert.equal(c.pool.ssl.rejectUnauthorized,true);assert.equal(c.pool.ssl.servername,target.host);
-  assert.equal(c.pool.max,5);assert.equal(c.pool.min,5);assert.equal(c.pool.connectionTimeoutMillis,5000);
+  assert.equal(c.pool.max,1);assert.equal(c.pool.min,1);assert.equal(c.pool.connectionTimeoutMillis,5000);
   assert.equal(c.pool.statement_timeout,15000);assert.match(c.pool.options,/search_path=pg_catalog,public,pg_temp/);
   assert.match(c.pool.options,/read_only=off/);assert.equal(loadConfig(env).socialEnabled,true);assert.equal(loadConfig(env).libraryPrivacy,true);
   assert.equal(createHash('sha256').update(ca).digest('hex'),target.caSha256);
@@ -129,4 +129,22 @@ test('Next HS256 token compatibility requires SAME AUTH_SECRET, TTL preserved',a
     assert.equal(await createSessionTokens({secret:secret+'different'}).verify(token),null);
     assert.equal(next.SESSION_TTL_SECONDS,86400);assert.equal(next.REMEMBER_TTL_SECONDS,2592000);
   }finally{if(previous===undefined)delete process.env.AUTH_SECRET;else process.env.AUTH_SECRET=previous;}
+});
+
+
+test('Production ingress is default closed, invalid values rejected and pilot is explicit',()=>{
+  assert.equal(loadConfig(env).businessIngress,'closed');
+  assert.equal(loadConfig({...env,PRODUCTION_BUSINESS_INGRESS:'pilot'}).businessIngress,'pilot');
+  for(const value of ['open','true','*',''])assert.throws(()=>loadConfig({...env,PRODUCTION_BUSINESS_INGRESS:value}));
+  assert.equal(loadConfig({NODE_ENV:'test'}).businessIngress,'open');
+});
+
+
+test('all Staging admission profiles retain their pool5 contract',()=>{
+  const ref='bcttdqldlvqtmepxhxwz',host='aws-1-ap-northeast-1.pooler.supabase.com',role='novely_auth_staging';
+  for(const mode of ['supabase-auth-staging','supabase-novel-staging','supabase-library-staging','supabase-social-staging']){
+    const config=parse({DATABASE_PROFILE:mode,SUPABASE_PROJECT_REF:ref,SUPABASE_DB_HOST:host,SUPABASE_DB_ROLE:role,
+      DATABASE_URL:`postgresql://${role}.${ref}:synthetic@${host}:5432/postgres?schema=public`});
+    assert.equal(config.pool.max,5);assert.equal(config.pool.min,5);
+  }
 });

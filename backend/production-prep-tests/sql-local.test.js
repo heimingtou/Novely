@@ -61,7 +61,17 @@ test('PC02 candidate SQL / restricted Local LOGIN / HTTP workflows / exact inver
     });
     // Only the application delta is executed in the Local fixture. Production
     // target/review interlocks are NOT relaxed in the checked-in proposal.
-    const delta=original.slice(original.indexOf('CREATE ROLE novely_runtime_prod')).replaceAll('DATABASE postgres',`DATABASE "${e.database}"`);
+    // Local PostgreSQL does not generate Supabase's administrative membership.
+    // Require ZERO memberships locally; exercise the original platform guard
+    // separately in management-sql.local.test.js over exact synthetic catalogs.
+    // This translation is test-only; the Production SQL remains byte-for-byte strict.
+    const platformGuardStart=original.indexOf('  -- Supabase PG16+');
+    const platformGuardEnd=original.indexOf('  OR EXISTS(SELECT FROM pg_class c',platformGuardStart);
+    assert.ok(platformGuardStart>0&&platformGuardEnd>platformGuardStart);
+    const localCandidate=original.slice(0,platformGuardStart)
+      + "  OR EXISTS(SELECT FROM pg_auth_members WHERE roleid=(SELECT oid FROM pg_roles WHERE rolname='novely_runtime_prod') OR member=(SELECT oid FROM pg_roles WHERE rolname='novely_runtime_prod'))\n"
+      + original.slice(platformGuardEnd);
+    const delta=localCandidate.slice(localCandidate.indexOf('CREATE ROLE novely_runtime_prod')).replaceAll('DATABASE postgres',`DATABASE "${e.database}"`);
     client=await e.admin.connect();
     try{await client.query('BEGIN');await client.query('SET LOCAL search_path=pg_catalog,public,pg_temp');await client.query(delta);await client.query('COMMIT');createdRole=true;}
     catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();client=null;}
@@ -111,7 +121,15 @@ test('PC02 candidate SQL / restricted Local LOGIN / HTTP workflows / exact inver
     await e.admin.query(`ALTER ROLE novely_runtime_prod LOGIN PASSWORD '${password}'`);
     const options=e.admin.options,connectionString=new URL(options.connectionString);
     connectionString.username=runtimeRole;connectionString.password=password;
-    pool=new pg.Pool({connectionString:connectionString.toString(),max:5,options:'-c timezone=UTC -c search_path=pg_catalog,public,pg_temp',statement_timeout:15000});
+    pool=new pg.Pool({connectionString:connectionString.toString(),max:1,options:'-c timezone=UTC -c search_path=pg_catalog,public,pg_temp',statement_timeout:15000});
+    await t.test('Render overlap admits two runtime sessions and rejects the third',async()=>{
+      assert.equal((await e.admin.query('SELECT rolconnlimit FROM pg_roles WHERE rolname=$1',[runtimeRole])).rows[0].rolconnlimit,2);
+      const held=await pool.connect(),second=new pg.Client({connectionString:connectionString.toString()}),third=new pg.Client({connectionString:connectionString.toString()});
+      try{
+        await second.connect();
+        await assert.rejects(()=>third.connect(),error=>error.code==='53300');
+      }finally{await third.end();await second.end();held.release();}
+    });
     await t.test('restricted LOGIN denies counter/role escalation, direct novel INSERT, description and sequences',async()=>{
       const r=(await pool.query('SELECT current_user AS role,rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user')).rows[0];
       assert.deepEqual(r,{role:runtimeRole,rolsuper:false,rolbypassrls:false});

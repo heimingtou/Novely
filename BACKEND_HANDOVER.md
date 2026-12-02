@@ -148,6 +148,12 @@ implement hoặc phê duyệt bằng tài liệu bàn giao này.
 
 ## Checklist Production duy nhất — không cản commit local
 
+Kết quả mới nhất và các quyết định cần xác nhận:
+[FINAL PRODUCTION PREPARATION](docs/final-production-preparation.md).
+Backup public21/verified Local restore đã PASS; Metrics M1/M2 đã thực hiện theo
+approval, memory gate chưa đạt. Các dòng mô tả proposal ban đầu dưới đây được
+cập nhật bởi báo cáo tổng hợp đó; không coi capacity pending là blocker commit.
+
 | Gate chưa xong | Đường xử lý ngắn nhất |
 | --- | --- |
 | Independent baseline/trust review | Review [PC02.3A candidate](docs/pc02-3a-blocker-resolution.md) và [inventory](database/proposals/pc02-3a-candidate-review.json): CLI provenance, exact management edge, source-derived4 CHECKs, six-function rule và SQL hashes; reviewer độc lập mới cập nhật trusted plan |
@@ -165,3 +171,12 @@ BE01–BE06 và browser evidence ở các reports trên; PC02.3A final119 target
 PASS và219 RO1 tests được tái sử dụng, chưa rerun khi chỉ sửa documentation/build
 alias. Historical activation failures vẫn giữ để tra root cause; final Staging
 Social enablement xem BE06.5d. Không đưa receipts/log/data vào Git.
+
+
+### Render Free candidate (02/12/2026)
+
+See [deployment and approval checkpoint](docs/render-free-production-preparation.md).
+Production only: pool1 per instance, global role limit2 for deployment overlap;
+Local/Staging unchanged. Root `render.yaml` uses Free/manual deployments and
+health-only ingress by default. Independent manifest/budget review is pending.
+Do not copy the historical pool5/no-overlap proposal into Render settings.

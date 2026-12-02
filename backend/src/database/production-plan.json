@@ -423,13 +423,16 @@
     "sourceGitSha": "2a3d3ad51ac1a5eee15094b7828517610e924927"
   },
   "connectionBudget": {
-    "maxPool": 5,
-    "roleConnectionLimit": 5,
+    "maxPool": 1,
+    "roleConnectionLimit": 2,
     "acquisitionMaxWaitMs": 12000,
     "executionTimeoutMs": 5000,
     "admissionTimeoutMs": 6000,
-    "status": "PENDING_MEASUREMENT",
-    "backendInstances": null
+    "status": "PENDING_REVIEW_RENDER_PILOT",
+    "backendInstances": 1,
+    "maxConcurrentInstances": 2,
+    "nodeProcessesPerInstance": 1,
+    "aggregatePoolMax": 2
   },
   "schemaHashes": {
     "tables": "0f1b7a224a0acbdcb8d712e64751fdc960b7d4b011573cebf6dc04705587552c",
@@ -565,7 +568,7 @@
   "expectedRuntimePolicyCount": 44,
   "expectedTotalPolicies": 45,
   "expectedPublicFunctionCount": 15,
-  "bffReadiness": "PENDING_HOSTING_SELECTION",
+  "bffReadiness": "PENDING_RENDER_ORIGIN_AND_DEPLOYMENT",
   "productionBackendOrigin": null,
   "storage": {
     "projectRef": "sctbtzvlzrhrhqveceln",

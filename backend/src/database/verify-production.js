@@ -2,7 +2,7 @@ import { verifySocialWorkflowPrivileges } from './verify-social-privileges.js';
 import { productionFunctionEvidence } from './production-canonical.js';
 import { verifyProductionPlatformTrust } from './production-platform-trust.js';
 import { verifyAggregatePrivileges } from './verify-social-staging.js';
-import { PRODUCTION_PROFILE, PRODUCTION_TARGET } from '../config/production.js';
+import { PRODUCTION_PROFILE, PRODUCTION_TARGET, PRODUCTION_POOL_MAX, PRODUCTION_ROLE_LIMIT, PRODUCTION_MAX_CONCURRENT_INSTANCES } from '../config/production.js';
 import { readFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 import { createHash } from "node:crypto";
@@ -16,7 +16,7 @@ export async function verifyProductionConnection(client, config, { plan = produc
   if (config.profile !== PRODUCTION_PROFILE || client.connection?.stream?.encrypted !== true || client.connection.stream.authorized !== true
     || config.expectedIdentity.projectRef !== plan.target.projectRef || config.expectedIdentity.role !== plan.target.role) fail();
   if (config.pool?.ssl?.rejectUnauthorized !== true || config.pool.ssl.servername !== PRODUCTION_TARGET.host
-    || config.pool.max !== 5 || config.pool.min !== 5
+    || config.pool.max !== PRODUCTION_POOL_MAX || config.pool.min !== PRODUCTION_POOL_MAX
     || createHash('sha256').update(config.pool.ssl.ca ?? '').digest('hex') !== PRODUCTION_TARGET.caSha256) fail();
   let configured;
   try { configured = new URL(config.pool.connectionString); } catch { fail(); }
@@ -47,7 +47,7 @@ export async function verifyProductionConnection(client, config, { plan = produc
   if (!r || r.db !== "postgres" || r.role !== plan.target.role || r.version !== plan.target.reviewedVersion
     || ![null,'',PRODUCTION_TARGET.projectRef].includes(r.project_ref)
     || r.path.replaceAll(" ", "") !== "pg_catalog,public,pg_temp" || r.ro !== "off" || r.timezone !== "UTC" || r.timeout !== "15s"
-    || r.rolcanlogin !== true || r.rolconnlimit !== 5 || r.temp !== true || r.public_temp !== true || r.public_connect !== true
+    || r.rolcanlogin !== true || r.rolconnlimit !== PRODUCTION_ROLE_LIMIT || r.temp !== true || r.public_temp !== true || r.public_connect !== true
     || r.database_connect !== true || r.database_create !== false || r.incoming_memberships !== 1
     || ![r.rolsuper,r.rolbypassrls,r.rolcreatedb,r.rolcreaterole,r.rolreplication,r.rolinherit,r.membership,r.ownership].every(value=>value===false)) fail();
   phase = "proposal";
@@ -170,8 +170,10 @@ export function assertProductionPlan(plan) {
     || plan.target.reviewedVersion!==170012 || plan.review?.status!=='APPROVED_INDEPENDENT_REVIEW'
     || typeof plan.review.reviewer!=='string' || !plan.review.reviewer.trim() || !hash(plan.review.receiptSha256)
     || !/^[a-f0-9]{40}$/.test(plan.review.sourceGitSha ?? '')
-    || plan.connectionBudget?.status!=='APPROVED_MEASURED_SINGLE_INSTANCE'
-    || plan.connectionBudget.backendInstances!==1 || plan.connectionBudget.maxPool!==5 || plan.connectionBudget.roleConnectionLimit!==5
+    || plan.connectionBudget?.status!=='APPROVED_REVIEWED_RENDER_PILOT'
+    || plan.connectionBudget.backendInstances!==1 || plan.connectionBudget.maxPool!==PRODUCTION_POOL_MAX || plan.connectionBudget.roleConnectionLimit!==PRODUCTION_ROLE_LIMIT
+    || plan.connectionBudget.maxConcurrentInstances!==PRODUCTION_MAX_CONCURRENT_INSTANCES
+    || plan.connectionBudget.nodeProcessesPerInstance!==1 || plan.connectionBudget.aggregatePoolMax!==PRODUCTION_ROLE_LIMIT
     || plan.connectionBudget.acquisitionMaxWaitMs!==12000 || plan.connectionBudget.executionTimeoutMs!==5000
     || plan.connectionBudget.admissionTimeoutMs!==6000
     || !['tables','columns','constraints','indexes','triggers'].every(key=>hash(plan.schemaHashes?.[key]))

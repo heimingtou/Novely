@@ -2,7 +2,7 @@ import { loadBackendEnvironment } from "./env.js";
 import { readFileSync } from "node:fs";
 import { isAbsolute } from "node:path";
 import { X509Certificate, createHash } from "node:crypto";
-import { PRODUCTION_PROFILE, PRODUCTION_TARGET } from './production.js';
+import { PRODUCTION_PROFILE, PRODUCTION_TARGET, PRODUCTION_POOL_MAX } from './production.js';
 
 const ADMIN_ROLES = new Set(["postgres", "supabase_admin", "authenticator", "anon", "authenticated", "service_role"]);
 
@@ -85,8 +85,8 @@ export function parseDatabaseConfig(environment = process.env, { readCa = (path)
     pool: Object.freeze({
       connectionString: url.toString(),
       ssl,
-      max: 5,
-      ...(staging || production ? { min: 5 } : {}),
+      max: production ? PRODUCTION_POOL_MAX : 5,
+      ...(staging || production ? { min: production ? PRODUCTION_POOL_MAX : 5 } : {}),
       connectionTimeoutMillis: 5_000,
       idleTimeoutMillis: 10_000,
       statement_timeout: 15_000,

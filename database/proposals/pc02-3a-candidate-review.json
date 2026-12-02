@@ -8,7 +8,7 @@
   "artifacts": {
     "database/proposals/pc02-production-access.sql": {
       "reviewedBaselineSha256": "0f27c740cf59dc50a893f2b8a3638b5df7b490c46ac6efb6629f2490aa9830cf",
-      "candidateSha256": "9f6ccffe3b45524f979e97bede49a2c392062b61193c698f125309359f34e936"
+      "candidateSha256": "8ccc3fca29447eb51a3b2a81ebb72bbaab3301a481dd272c275569050101330b"
     },
     "database/proposals/pc02-production-recovery.sql": {
       "reviewedBaselineSha256": "cb70cac92a9eb5da9bdde61bd07cc7bd3e3cbf198f0d59f51c022bf99846644e",

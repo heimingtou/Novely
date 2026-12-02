@@ -1,3 +1,5 @@
+> Render Free update (02/12/2026): the current **unapproved** Production candidate is pool1 per instance, role limit2, at most two overlapping instances. Historical pool5/no-overlap budgets below are superseded for this candidate. Follow [Render checklist](render-free-production-preparation.md); all independent review, fresh drift checks and controlled recovery gates still apply. Local/Staging remain unchanged. Business ingress defaults closed.
+
 # PC02.3 — Production runtime activation runbook candidate
 
 PC02.2 chỉ chuẩn bị local. Tài liệu này **không cấp quyền chạy cloud**, tạo role,
@@ -36,20 +38,22 @@ không đổi APPROVED status/hash bằng công cụ tự động để vượt 
   Không backfill/recalc/cập nhật workflow để lách gate; cần quyết định riêng.
 - [ ] Bảo toàn 642 reading_status NULL và lifetime/daily history. Daily không phải
   unique readers, không có invariant sum(daily)=lifetime; không tự sửa 51/60 rows.
-- [ ] Đo Supavisor client/server connection budget, pg_stat_activity, limit của
-  Foundation, PostgREST và toàn project. Candidate pool5/LOGIN limit5 là trần
-  đề xuất, **chưa phải số đo Production**. Xác nhận một instance, không overlap
-  khi restart/rolling deploy. Nếu budget không đủ: dừng, review cấu hình mới;
+- [ ] Review Supavisor client/server connection budget, pg_stat_activity, limit của
+  Foundation, PostgREST và toàn project. Render candidate pool1/instance, role limit2
+  tính cả hai instance overlap, **chưa phải số đo Production**. Một process/instance,
+  một service, auto-deploy Off và không chồng thêm deployment/probe pools.
+  Nếu budget không đủ: dừng, review cấu hình mới;
   không tăng limits/deadlines tự động. Giữ acquisition12s/admission6s/execution5s.
   Dashboard supplement đã xác nhận Nano/pool15/user/database/max clients200;
-  RO5 max60, reserved3+0 cho ordinary ceiling57. Pool5 phù hợp từng limit nhưng
+  RO5 max60, reserved3+0 cho ordinary ceiling57. Allocation2 nằm trong từng limit nhưng
   capacity vẫn PENDING: cần server-wide usage/peak, shared Supavisor client
   usage/peak, các concurrent budgets khác và margin do owner chấp thuận. Xem
   [capacity assessment](pc02-3a-blocker-resolution.md#98-dashboard-capacity-supplement--chưa-đủ-điều-kiện-pass).
   Dashboard bổ sung: current7/60 và Live9/60, visual peak24h<15 chưa exact;
   commitment1.2GB/SEVERE cần resource evidence riêng dù connections thấp.
-  Metrics GET discovery + optional minute sampling mới là proposal, chưa được
-  phép gọi API/đọc key; xem mục9.10 của báo cáo. Không yêu cầu nâng gói hoặc cài
+  Metrics M1/M2 đã thực hiện ở final preparation, không lặp lại collection;
+  memory commitment vượt limit và shared-client metrics unavailable vẫn phải review.
+  Không yêu cầu nâng gói hoặc cài
   monitoring stack chỉ để đóng local candidate. Capacity/memory gates chỉ chặn
   activation, không chặn commit source candidate đang disabled/PENDING.
 - [ ] Chốt window, người apply/recovery và cách kiểm soát concurrent writes của
@@ -156,8 +160,8 @@ không đổi APPROVED status/hash bằng công cụ tự động để vượt 
 
 - [ ] Fresh independent LOGIN + full Production admission on each physical
   connection, singleton prewarm/repair/readiness. No postgres HTTP runtime.
-  Cold/idle/replacement/concurrent read-only probes within pool5 and time budgets.
-  No simultaneous harness pool5 and runtime pool5. Stop on admission drift.
+  Cold/idle/replacement/concurrent read-only probes within pool1 and time budgets.
+  No simultaneous harness/runtime pools outside the reviewed aggregate budget2. Stop on admission drift.
 - [ ] Runtime env copies `backend/.env.production.example` outside Git. Same
   existing AUTH_SECRET as Production Next; compare safely in a trusted process,
   emit boolean only, not secret/hash. No automatic secret rotation/new JWT to

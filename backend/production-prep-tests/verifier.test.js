@@ -13,7 +13,7 @@ const digest=value=>createHash('sha256').update(JSON.stringify(value)).digest('h
 function fixture(change=(stage,rows)=>rows){
   const plan=structuredClone(productionPlan),target=plan.target;
   plan.review={...plan.review,status:'APPROVED_INDEPENDENT_REVIEW',reviewer:'SYNTHETIC UNIT FIXTURE',receiptSha256:digest('review')};
-  plan.connectionBudget={...plan.connectionBudget,status:'APPROVED_MEASURED_SINGLE_INSTANCE',backendInstances:1};
+  plan.connectionBudget={...plan.connectionBudget,status:'APPROVED_REVIEWED_RENDER_PILOT',backendInstances:1};
   plan.platformEventTriggers=Array.from({length:6},(_,i)=>({name:'synthetic_platform_'+i,definition_sha256:digest(i)}));
   plan.preservedSecuritySha256=digest('preserved');
   const platform=platformFixture();plan.platformTrust=platformReview(platform);
@@ -36,7 +36,7 @@ function fixture(change=(stage,rows)=>rows){
     else if(sql.includes('current_setting(\'default_transaction_read_only\')')){
       stage='identity';rows=[{db:'postgres',role:target.role,version:170012,project_ref:null,path:'pg_catalog,public,pg_temp',ro:'off',timezone:'UTC',timeout:'15s',
         database_connect:true,database_create:false,
-        rolcanlogin:true,rolconnlimit:5,temp:true,public_temp:true,public_connect:true,rolsuper:false,rolbypassrls:false,rolcreatedb:false,rolcreaterole:false,rolreplication:false,rolinherit:false,membership:false,incoming_memberships:1,ownership:false}];
+        rolcanlogin:true,rolconnlimit:2,temp:true,public_temp:true,public_connect:true,rolsuper:false,rolbypassrls:false,rolcreatedb:false,rolcreaterole:false,rolreplication:false,rolinherit:false,membership:false,incoming_memberships:1,ownership:false}];
     }else if(sql.includes('AS delegated')){stage='grant-options';rows=[{delegated:false}];}
     else if(sql.includes('SELECT nspname,has_schema_privilege')){stage='schemas';rows=[{nspname:'public',usage:true,create:false}];}
     else if(sql.includes('SELECT tablename FROM pg_tables')){stage='tables';rows=plan.transitionTables.map(tablename=>({tablename}));}
@@ -124,4 +124,20 @@ test('automatic management edge requires independent platform review; checked-in
   assert.throws(()=>assertProductionPlan(productionPlan),/review pending/);
   const f=fixture();delete f.plan.platformTrust;
   assert.throws(()=>assertProductionPlan(f.plan),/review pending/);
+});
+
+
+test('Render budget rejects pool2, missing overlap bound, excess processes and old role limit',async()=>{
+  for(const change of [{maxPool:2},{roleConnectionLimit:1},{roleConnectionLimit:5},
+    {maxConcurrentInstances:undefined},{maxConcurrentInstances:3},{nodeProcessesPerInstance:2},
+    {aggregatePoolMax:1},{aggregatePoolMax:5},{status:'APPROVED_MEASURED_SINGLE_INSTANCE'}]){
+    const f=fixture();Object.assign(f.plan.connectionBudget,change);
+    assert.throws(()=>assertProductionPlan(f.plan),/review pending/);
+  }
+  for(const limit of [1,5,undefined]){
+    const f=fixture((stage,rows)=>{if(stage==='identity')rows[0].rolconnlimit=limit;return rows;});
+    await assert.rejects(()=>verifyProductionConnection(f.client,f.config,{plan:f.plan}),/identity/);
+  }
+  const f=fixture();f.config={...f.config,pool:{...f.config.pool,max:2,min:2}};
+  await assert.rejects(()=>verifyProductionConnection(f.client,f.config,{plan:f.plan}),/identity/);
 });

@@ -44,11 +44,13 @@ export async function authUserRequest(path, { method = "GET", body, session = tr
   }
   const multipart = body instanceof FormData;
   if (body !== undefined && !multipart) requestHeaders["Content-Type"] = "application/json";
+  // Render Free can take about a minute to wake. Bounded transport wait only;
+  // the hosting function deadline still applies and no mutation is replayed.
   let response, envelope;
   try {
     response = await fetch(base + "/api/v1" + path, { method, headers: requestHeaders,
       body: body === undefined ? undefined : multipart ? body : JSON.stringify(body),
-      cache: "no-store", redirect: "error", signal: AbortSignal.timeout(30000) });
+      cache: "no-store", redirect: "error", signal: AbortSignal.timeout(production ? 90000 : 30000) });
     envelope = await response.json();
   } catch {
     throw new ApiError(503, "BACKEND_UNAVAILABLE", method === "GET"
