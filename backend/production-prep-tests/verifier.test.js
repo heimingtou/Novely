@@ -1,0 +1,114 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {productionPlan,assertProductionPlan,verifyProductionConnection} from '../src/database/verify-production.js';
+import {parseDatabaseConfig} from '../src/config/database.js';
+
+// Explicit synthetic catalog for unit coverage of the NEW verifier only.
+// Never injected into runtime, Prisma, an admitted pool or any real connection.
+const digest=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
+function fixture(change=(stage,rows)=>rows){
+  const plan=structuredClone(productionPlan),target=plan.target;
+  plan.review={...plan.review,status:'APPROVED_INDEPENDENT_REVIEW',reviewer:'SYNTHETIC UNIT FIXTURE',receiptSha256:digest('review')};
+  plan.connectionBudget={...plan.connectionBudget,status:'APPROVED_MEASURED_SINGLE_INSTANCE',backendInstances:1};
+  plan.platformEventTriggers=Array.from({length:6},(_,i)=>({name:'synthetic_platform_'+i,definition_sha256:digest(i)}));
+  plan.preservedSecuritySha256=digest('preserved');
+  const catalog={tables:plan.transitionTables.map(name=>({name})),columns:[],constraints:[],indexes:[],triggers:[],sequences:plan.sequenceNames.map(sequencename=>({sequencename}))};
+  for(const key of Object.keys(plan.schemaHashes))plan.schemaHashes[key]=digest(catalog[key]);
+  const ca=JSON.parse(readFileSync(new URL('./public-ca.fixture.json',import.meta.url))).pem;
+  const config=parseDatabaseConfig({DATABASE_PROFILE:plan.mode,SUPABASE_PROJECT_REF:target.projectRef,SUPABASE_DB_ROLE:target.role,
+    SUPABASE_DB_HOST:target.host,DATABASE_CA_FILE:resolve('synthetic-ca.pem'),
+    DATABASE_URL:`postgresql://${target.role}.${target.projectRef}:synthetic@${target.host}:5432/postgres?schema=public`},{readCa:()=>ca});
+  const calls=[];
+  const client={connection:{stream:{encrypted:true,authorized:true}},async query(sql,args=[]){
+    let stage,rows;
+    if(sql.includes('net_new_policies(table_name,policy_name)')){stage='preserved';rows=[{fingerprint:plan.preservedSecuritySha256}];}
+    else if(sql.includes('WITH untrusted AS')){stage='trust';rows=[{public_create:false,unsafe_path:false,runtime_exists:true}];}
+    else if(sql.includes('current_setting(\'default_transaction_read_only\')')){
+      stage='identity';rows=[{db:'postgres',role:target.role,version:170012,project_ref:null,path:'pg_catalog,public,pg_temp',ro:'off',timezone:'UTC',timeout:'15s',
+        database_connect:true,database_create:false,
+        rolcanlogin:true,rolconnlimit:5,temp:true,public_temp:true,public_connect:true,rolsuper:false,rolbypassrls:false,rolcreatedb:false,rolcreaterole:false,rolreplication:false,rolinherit:false,membership:false,ownership:false}];
+    }else if(sql.includes('AS delegated')){stage='grant-options';rows=[{delegated:false}];}
+    else if(sql.includes('SELECT nspname,has_schema_privilege')){stage='schemas';rows=[{nspname:'public',usage:true,create:false}];}
+    else if(sql.includes('SELECT tablename FROM pg_tables')){stage='tables';rows=plan.transitionTables.map(tablename=>({tablename}));}
+    else if(sql.includes('AS "SELECT"')){
+      stage='columns';rows=[];
+      for(const table of plan.transitionTables){
+        const grants=plan.columns[table]??{};
+        const names=new Set(Object.values(grants).flat());if(table==='genres')names.add('description');
+        for(const column of names)rows.push({schema:'public',table,column,SELECT:grants.SELECT?.includes(column)??false,
+          INSERT:grants.INSERT?.includes(column)??false,UPDATE:grants.UPDATE?.includes(column)??false,refs:false});
+      }
+    }else if(sql.includes('AS del,')){stage='rights';rows=plan.transitionTables.map(table=>({schema:'public',table,del:plan.deleteTables.includes(table),broad:false,extra:false}));}
+    else if(sql.includes('has_sequence_privilege')){stage='sequences';rows=[{extra:false}];}
+    else if(sql.includes('p.proname AS name,pg_get_function_identity_arguments')){stage='functions';rows=structuredClone(plan.reviewedPublicFunctions);}
+    else if(sql.includes('FROM pg_event_trigger')){stage='events';rows=structuredClone(plan.platformEventTriggers);}
+    else if(sql.includes('SELECT relname,relrowsecurity')){stage='rls';rows=['users','profiles','follows','novels','reviews'].map(relname=>({relname,relrowsecurity:true}));}
+    else if(sql.includes('FROM pg_policies WHERE')){stage='policies';rows=JSON.parse(readFileSync('backend/src/database/production-policies.json'));}
+    else if(sql.includes('jsonb_build_object')){stage='catalog';rows=[{catalog:structuredClone(catalog)}];}
+    else if(sql.includes('AS executable')){stage='promotion';rows=[{executable:true,settings:['search_path=pg_catalog'],names:['p_title','p_slug','p_description','p_status','p_cover_url']}];}
+    else if(sql.includes('AS grantee,')){stage='promotion-acl';rows=[{grantee:target.role,privilege:'EXECUTE',grantable:false},{grantee:'postgres',privilege:'EXECUTE',grantable:true}];}
+    else if(sql.includes('AS unexpected')){stage='promotion-leak';rows=[{unexpected:false}];}
+    else if(sql.includes('AS bad')){stage='function-leak';rows=[{bad:false}];}
+    else if(sql.includes('AS role,')){stage='function-acl';rows=[{role:target.role,privilege:'EXECUTE',grantable:false},{role:'postgres',privilege:'EXECUTE',grantable:true}];}
+    else if(sql.includes('AS definer')){
+      const f=[...plan.aggregateFunctions.map(f=>({...f,signature:`public.${f.name}(integer)`,names:['p_novel_id'],settings:['search_path=pg_catalog']})),
+        ...plan.socialFunctions.map(f=>({...f,settings:['search_path=pg_catalog, public, pg_temp']}))].find(f=>f.signature===args[0]);
+      assert.ok(f,args[0]);stage='workflow-definition';rows=[{owner:f.owner,definer:true,settings:f.settings,names:f.names,type:f.returnType,hash:f.definitionSha256}];
+    }else throw Error('Unrecognized synthetic query');
+    calls.push(stage);return {rows:change(stage,structuredClone(rows))};
+  }};
+  return {plan,config,client,calls};
+}
+test('new verifier traverses complete synthetic receipt without using real DB/TLS/admission',async()=>{
+  const f=fixture();assertProductionPlan(f.plan);await verifyProductionConnection(f.client,f.config,{plan:f.plan});
+  for(const stage of ['identity','columns','policies','functions','events','catalog','preserved','promotion-acl','function-acl','function-leak','trust'])assert.ok(f.calls.includes(stage),stage);
+});
+test('default PostgreSQL port is 5432 consistently in config and admission',async()=>{
+  const f=fixture();
+  f.config={...f.config,pool:{...f.config.pool,connectionString:f.config.pool.connectionString.replace(':5432','')}};
+  await verifyProductionConnection(f.client,f.config,{plan:f.plan});
+  assert.ok(f.calls.includes('trust'));
+});
+for(const stage of ['identity','schemas','tables','columns','rights','grant-options','sequences','functions','events','rls','policies','catalog','preserved',
+  'promotion','promotion-acl','promotion-leak','workflow-definition','function-acl','function-leak','trust']){
+  test(`new verifier rejects synthetic drift: ${stage}`,async()=>{
+    const f=fixture((at,rows)=>{
+      if(at!==stage)return rows;
+      if(stage==='identity')rows[0].role='postgres';
+      else if(stage==='schemas')rows[0].create=true;
+      else if(stage==='columns')rows[0].refs=true;
+      else if(stage==='rights')rows[0].broad=true;
+      else if(stage==='grant-options')rows[0].delegated=true;
+      else if(stage==='sequences')rows[0].extra=true;
+      else if(stage==='catalog')rows[0].catalog.columns.push({name:'unreviewed'});
+      else if(stage==='preserved')rows[0].fingerprint=digest('drift');
+      else if(stage==='promotion-leak')rows[0].unexpected=true;
+      else if(stage==='function-leak')rows[0].bad=true;
+      else if(stage==='trust')rows[0].unsafe_path=true;
+      else if(stage==='promotion')rows[0].executable=false;
+      else if(stage==='workflow-definition')rows[0].settings=['search_path=public'];
+      else rows=[];
+      return rows;
+    });
+    await assert.rejects(()=>verifyProductionConnection(f.client,f.config,{plan:f.plan}),/admission rejected/);
+  });
+}
+test('new verifier rejects TLS/endpoint/role/CA before metadata',async()=>{
+  for(const change of [f=>f.client.connection.stream.authorized=false,f=>f.client.connection.stream.encrypted=false,
+    f=>f.config={...f.config,expectedIdentity:{projectRef:f.plan.target.projectRef,role:'postgres'}},
+    f=>f.config={...f.config,pool:{...f.config.pool,connectionString:f.config.pool.connectionString.replace(':5432',':6543')}},
+    f=>f.config={...f.config,pool:{...f.config.pool,ssl:{...f.config.pool.ssl,ca:'wrong'}}}]){
+    const f=fixture();change(f);await assert.rejects(()=>verifyProductionConnection(f.client,f.config,{plan:f.plan}),/identity/);assert.equal(f.calls.length,0);
+  }
+});
+test('new verifier rejects database CREATE, missing CONNECT proof or role membership',async()=>{
+  for(const change of [r=>r.database_create=true,r=>r.database_connect=false,r=>delete r.database_create,r=>r.membership=true,
+    r=>delete r.rolsuper,r=>delete r.ownership,r=>delete r.membership]){
+    const f=fixture((stage,rows)=>{if(stage==='identity')change(rows[0]);return rows;});
+    await assert.rejects(()=>verifyProductionConnection(f.client,f.config,{plan:f.plan}),/identity/);
+    assert.deepEqual(f.calls,['identity']);
+  }
+});

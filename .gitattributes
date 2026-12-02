@@ -3,3 +3,5 @@
 /database/proposals/*.sql text eol=lf
 /database/reference/*.sql text eol=lf
 /database/schema.sql text eol=lf
+/backend/scripts/sql/production-preserved-security.sql text eol=lf
+/backend/src/database/production-policies.json text eol=lf

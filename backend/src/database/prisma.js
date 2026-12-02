@@ -1,4 +1,5 @@
 import { verifySocialStaging } from './verify-social-staging.js';
+import { verifyProductionConnection, assertProductionPlan, productionPlan } from './verify-production.js';
 import { loadDatabaseConfig } from "../config/database.js";
 import { verifySupabaseConnection } from "./verify-supabase.js";
 import { verifyAuthStaging } from "./verify-auth-staging.js";
@@ -11,13 +12,16 @@ let shutdownPromise;
 
 async function createRuntime() {
   const config = loadDatabaseConfig();
+  // An unreviewed Production candidate must not even open a TCP connection.
+  if (config.profile === 'supabase-social-production') assertProductionPlan(productionPlan);
   // Lazy imports keep health/BE01 independent of credentials and generated files.
   const [{ PrismaClient }, { PrismaPg }, { default: pg }] = await Promise.all([
     config.client === "transition" ? import("../generated/prisma-transition/index.js") : import("../generated/prisma/index.js"),
     import("@prisma/adapter-pg"), import("pg"),
   ]);
   const verifier = { 'supabase-auth-staging': verifyAuthStaging, 'supabase-novel-staging': verifyNovelStaging,
-    'supabase-library-staging': verifyLibraryStaging, 'supabase-social-staging': verifySocialStaging }[config.profile];
+    'supabase-library-staging': verifyLibraryStaging, 'supabase-social-staging': verifySocialStaging,
+    'supabase-social-production': verifyProductionConnection }[config.profile];
   const state = verifier ? createAdmittedPool(pg.Pool, config.pool, client => verifier(client, config)) : null;
   const pool = state?.pool ?? new pg.Pool({ ...config.pool,
     ...(config.profile === 'supabase' ? { onConnect: client => verifySupabaseConnection(client, config) } : {}) });

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { ApiError } from "../../shared/errors/api-error.js";
 import { sniffAvatarType } from "../users/avatar.js";
+import { PRODUCTION_PROFILE, PRODUCTION_TARGET } from '../../config/production.js';
 
 export const COVER_MAX_BYTES=750*1024;
 const extensions={"image/png":"png","image/jpeg":"jpg","image/webp":"webp"};
@@ -19,7 +20,8 @@ export async function prepareCover(file,actorId) {
 export function createSupabaseCoverStorage(settings={}, {fetchImpl=fetch,timeoutMs=10000}={}) {
   const {projectRef,url,secretKey}=settings;
   if(!projectRef||!url||!secretKey)return unavailableCoverStorage;
-  if(!/^[a-z]{20}$/.test(projectRef)||projectRef==="sctbtzvlzrhrhqveceln"||url!==`https://${projectRef}.supabase.co`
+  if(!/^[a-z]{20}$/.test(projectRef)||(settings.mode===PRODUCTION_PROFILE
+    ? projectRef!==PRODUCTION_TARGET.projectRef : projectRef===PRODUCTION_TARGET.projectRef)||url!==`https://${projectRef}.supabase.co`
     ||!/^sb_secret_[A-Za-z0-9_-]{20,}$/.test(secretKey)||process.env.NODE_TLS_REJECT_UNAUTHORIZED==="0")throw new Error("Cấu hình covers yêu cầu origin Staging canonical và server key hợp lệ.");
   const prefix=`${url}/storage/v1/object/public/covers/`;
   async function send(path,method,body,contentType,upload=false){

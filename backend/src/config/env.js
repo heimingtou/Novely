@@ -1,5 +1,6 @@
 import { loadEnvFile } from "node:process";
 import { fileURLToPath } from "node:url";
+import { PRODUCTION_PROFILE, PRODUCTION_TARGET, PRODUCTION_WEB_ORIGIN } from './production.js';
 
 const DEFAULT_ORIGINS = [
   "http://localhost:3000",
@@ -35,16 +36,32 @@ export function loadConfig(environment = process.env) {
       throw new Error("CORS_ORIGINS phải chứa các HTTP/HTTPS origin hợp lệ, phân cách bằng dấu phẩy.");
     }
   });
+  const production = environment.DATABASE_PROFILE === PRODUCTION_PROFILE;
+  if (production && (nodeEnv !== 'production' || corsOrigins.length !== 1
+    || corsOrigins[0] !== PRODUCTION_WEB_ORIGIN || typeof environment.AUTH_SECRET !== 'string'
+    || environment.AUTH_SECRET.length < 32 || environment.NODE_TLS_REJECT_UNAUTHORIZED === '0')) {
+    throw new Error('Production runtime requires NODE_ENV, exact HTTPS browser origin, server AUTH_SECRET and verified TLS.');
+  }
+  if (production) {
+    for (const prefix of ['SUPABASE_STORAGE','SUPABASE_COVER_STORAGE']) {
+      if (environment[prefix+'_PROJECT_REF'] !== PRODUCTION_TARGET.projectRef
+        || environment[prefix+'_URL'] !== `https://${PRODUCTION_TARGET.projectRef}.supabase.co`
+        || !/^sb_secret_[A-Za-z0-9_-]{20,}$/.test(environment[prefix+'_SECRET_KEY'] ?? '')) {
+        throw new Error('Production Storage requires explicit same-project server-only configuration.');
+      }
+    }
+    if (environment.SUPABASE_STORAGE_DELETE_OLD) throw new Error('Production old-image deletion remains disabled during cutover.');
+  }
 
   // Auth validates this lazily so liveness remains independent of auth credentials.
   return Object.freeze({ nodeEnv, port, corsOrigins: Object.freeze([...new Set(corsOrigins)]), authSecret: environment.AUTH_SECRET,
-    socialEnabled: environment.DATABASE_PROFILE === 'supabase-social-staging' || (environment.DATABASE_PROFILE === 'local-transition' && environment.LOCAL_SOCIAL_ACCESS === 'approved-local'),
-    databaseProfile: environment.DATABASE_PROFILE ?? "local", libraryPrivacy: ['supabase-library-staging','supabase-social-staging'].includes(environment.DATABASE_PROFILE)
+    socialEnabled: production || environment.DATABASE_PROFILE === 'supabase-social-staging' || (environment.DATABASE_PROFILE === 'local-transition' && environment.LOCAL_SOCIAL_ACCESS === 'approved-local'),
+    databaseProfile: environment.DATABASE_PROFILE ?? "local", libraryPrivacy: production || ['supabase-library-staging','supabase-social-staging'].includes(environment.DATABASE_PROFILE)
       || (environment.DATABASE_PROFILE === "local-transition" && environment.LOCAL_LIBRARY_PRIVACY === "approved-local"),
-    avatarStorage: Object.freeze({ projectRef: environment.SUPABASE_STORAGE_PROJECT_REF,
+    avatarStorage: Object.freeze({ mode: production ? PRODUCTION_PROFILE : undefined, projectRef: environment.SUPABASE_STORAGE_PROJECT_REF,
       url: environment.SUPABASE_STORAGE_URL, secretKey: environment.SUPABASE_STORAGE_SECRET_KEY,
       deleteOldAfterCommit: environment.SUPABASE_STORAGE_DELETE_OLD === "exclusive-writers" }),
-    coverStorage: Object.freeze({projectRef:environment.SUPABASE_COVER_STORAGE_PROJECT_REF,
+    coverStorage: Object.freeze({mode:production ? PRODUCTION_PROFILE : undefined,projectRef:environment.SUPABASE_COVER_STORAGE_PROJECT_REF,
       url:environment.SUPABASE_COVER_STORAGE_URL,secretKey:environment.SUPABASE_COVER_STORAGE_SECRET_KEY}),
   });
 }

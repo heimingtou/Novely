@@ -6,9 +6,31 @@ import { SESSION_COOKIE } from "@/server/auth/token";
 // Server-only BFF transport. No retries: mutations may already have committed.
 export async function authUserRequest(path, { method = "GET", body, session = true, mirrorCookie = false, withMeta = false } = {}) {
   const base = process.env.NOVELY_BACKEND_URL;
-  if (!["http://127.0.0.1:4000", "http://localhost:4000"].includes(base)
-    || process.env.NEXT_PUBLIC_SUPABASE_URL !== "https://bcttdqldlvqtmepxhxwz.supabase.co"
-    || !path.startsWith("/") || path.startsWith("//")) throw new ApiError(503, "INTEGRATION_CONFIG", "Cấu hình tích hợp chưa sẵn sàng.");
+  const production = process.env.NOVELY_INTEGRATION_PROFILE === 'production';
+  let targetAllowed = false;
+  if (production) {
+    // Server-only operator allowlist, populated only after hosting/origin review.
+    // Empty configuration, wildcards, credentials, paths and non-HTTPS fail closed.
+    try {
+      const allowed = (process.env.NOVELY_BACKEND_ALLOWED_ORIGINS ?? '').split(',').map(s=>s.trim());
+      const canonical = allowed.every(value=>{
+        const url = new URL(value);
+        return url.protocol==='https:' && url.origin===value && !url.username && !url.password
+          && !url.hostname.includes('*') && !['localhost','127.0.0.1','[::1]'].includes(url.hostname);
+      });
+      targetAllowed = canonical && allowed.includes(base)
+        && process.env.NEXT_PUBLIC_SUPABASE_URL === 'https://sctbtzvlzrhrhqveceln.supabase.co'
+        && process.env.CORS_ORIGINS === 'https://novely-two.vercel.app'
+        && process.env.NODE_TLS_REJECT_UNAUTHORIZED !== '0'
+        && typeof process.env.AUTH_SECRET==='string' && process.env.AUTH_SECRET.length>=32;
+    } catch { /* No configuration values in errors. */ }
+  } else {
+    targetAllowed = ["http://127.0.0.1:4000", "http://localhost:4000"].includes(base)
+      && process.env.NEXT_PUBLIC_SUPABASE_URL === "https://bcttdqldlvqtmepxhxwz.supabase.co";
+  }
+  if (!targetAllowed || typeof path!=='string' || !path.startsWith('/') || path.startsWith('//') || path.includes('\\')) {
+    throw new ApiError(503, "INTEGRATION_CONFIG", "Cấu hình tích hợp chưa sẵn sàng.");
+  }
   const requestHeaders = {};
   if (method !== "GET") {
     const origin = (await headers()).get("origin");
@@ -38,7 +60,8 @@ export async function authUserRequest(path, { method = "GET", body, session = tr
     if (values.length !== 1) throw new ApiError(502, "SESSION_COOKIE", "Không tạo được phiên đăng nhập.");
     const [pair, ...attributes] = values[0].split(";").map(v => v.trim());
     const attrs = new Map(attributes.map(a => { const i = a.indexOf("="); return i < 0 ? [a.toLowerCase(), true] : [a.slice(0,i).toLowerCase(), a.slice(i+1)]; }));
-    if (!attrs.has("httponly") || attrs.get("path") !== "/" || attrs.get("samesite")?.toLowerCase() !== "lax" || attrs.has("domain")) {
+    if (!attrs.has("httponly") || attrs.get("path") !== "/" || attrs.get("samesite")?.toLowerCase() !== "lax" || attrs.has("domain")
+      || (production && !attrs.has('secure'))) {
       throw new ApiError(502, "SESSION_COOKIE", "Cookie phiên không hợp lệ.");
     }
     const options = { httpOnly: true, path: "/", sameSite: "lax", secure: attrs.has("secure") };

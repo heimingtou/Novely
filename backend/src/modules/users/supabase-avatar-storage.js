@@ -1,5 +1,6 @@
 import { ApiError } from "../../shared/errors/api-error.js";
 import { AVATAR_MAX_BYTES, sniffAvatarType, unavailableAvatarStorage } from "./avatar.js";
+import { PRODUCTION_PROFILE } from '../../config/production.js';
 
 const PRODUCTION_PROJECT = "sctbtzvlzrhrhqveceln";
 const MIME = { png: "image/png", jpg: "image/jpeg", webp: "image/webp" };
@@ -9,8 +10,9 @@ const validActor = (value) => Number.isInteger(value) && value > 0 && value <= 2
 export function createSupabaseAvatarStorage(settings = {}, { fetchImpl = fetch, timeoutMs = 10000 } = {}) {
   const { projectRef, url, secretKey, deleteOldAfterCommit = false } = settings;
   if (!projectRef || !url || !secretKey) return unavailableAvatarStorage;
-  // Preparation phase denies production. No implicit NEXT_PUBLIC_* configuration.
-  if (!/^[a-z]{20}$/.test(projectRef) || projectRef === PRODUCTION_PROJECT
+  // Explicit Production mode cannot address Staging; all old modes still deny Production.
+  if (!/^[a-z]{20}$/.test(projectRef) || (settings.mode === PRODUCTION_PROFILE
+      ? projectRef !== PRODUCTION_PROJECT || deleteOldAfterCommit : projectRef === PRODUCTION_PROJECT)
     || url !== `https://${projectRef}.supabase.co`
     || !/^sb_secret_[A-Za-z0-9_-]{20,}$/.test(secretKey)
     || process.env.NODE_TLS_REJECT_UNAUTHORIZED === "0") {

@@ -1,13 +1,14 @@
 import { loadBackendEnvironment } from "./env.js";
 import { readFileSync } from "node:fs";
 import { isAbsolute } from "node:path";
-import { X509Certificate } from "node:crypto";
+import { X509Certificate, createHash } from "node:crypto";
+import { PRODUCTION_PROFILE, PRODUCTION_TARGET } from './production.js';
 
 const ADMIN_ROLES = new Set(["postgres", "supabase_admin", "authenticator", "anon", "authenticated", "service_role"]);
 
 export function parseDatabaseConfig(environment = process.env, { readCa = (path) => readFileSync(path, "utf8") } = {}) {
   const profile = environment.DATABASE_PROFILE ?? "local";
-  if (!["local", "local-transition", "supabase", "supabase-auth-staging", "supabase-novel-staging", "supabase-library-staging", "supabase-social-staging"].includes(profile)) {
+  if (!["local", "local-transition", "supabase", "supabase-auth-staging", "supabase-novel-staging", "supabase-library-staging", "supabase-social-staging", PRODUCTION_PROFILE].includes(profile)) {
     throw new Error("DATABASE_PROFILE phải là local, local-transition hoặc supabase.");
   }
   const value = environment.DATABASE_URL;
@@ -30,12 +31,17 @@ export function parseDatabaseConfig(environment = process.env, { readCa = (path)
   let ssl = false;
   let expectedIdentity;
   const staging = ["supabase-auth-staging", "supabase-novel-staging", "supabase-library-staging", "supabase-social-staging"].includes(profile);
-  if (profile === "supabase" || staging) {
+  const production = profile === PRODUCTION_PROFILE;
+  if (profile === "supabase" || staging || production) {
     const projectRef = environment.SUPABASE_PROJECT_REF;
     const role = environment.SUPABASE_DB_ROLE;
     const approvedHost = environment.SUPABASE_DB_HOST;
     const direct = url.hostname === `db.${projectRef}.supabase.co`;
     const pooler = /^aws-\d+-[a-z0-9-]+\.pooler\.supabase\.com$/.test(url.hostname);
+    if (production && (projectRef !== PRODUCTION_TARGET.projectRef || role !== PRODUCTION_TARGET.role
+      || approvedHost !== PRODUCTION_TARGET.host || !pooler)) {
+      throw new Error('Production write profile requires its separately reviewed project, Session Pooler and runtime role.');
+    }
     if (staging && (projectRef !== "bcttdqldlvqtmepxhxwz"
       || role !== "novely_auth_staging" || approvedHost !== "aws-1-ap-northeast-1.pooler.supabase.com")) {
       throw new Error("Auth write profile is restricted to the approved Staging target.");
@@ -52,7 +58,10 @@ export function parseDatabaseConfig(environment = process.env, { readCa = (path)
     try {
       if (!caPath || !isAbsolute(caPath)) throw new Error();
       const ca = readCa(caPath);
-      if (new X509Certificate(ca).ca !== true) throw new Error();
+      const certificate = new X509Certificate(ca);
+      if (certificate.ca !== true) throw new Error();
+      if (production && (createHash('sha256').update(ca).digest('hex') !== PRODUCTION_TARGET.caSha256
+        || Date.now() < Date.parse(certificate.validFrom) || Date.now() > Date.parse(certificate.validTo))) throw new Error();
       ssl = Object.freeze({ ca, rejectUnauthorized: true, servername: url.hostname });
     } catch {
       throw new Error("DATABASE_CA_FILE phải trỏ tới CA tin cậy đọc được; không bỏ xác minh chứng chỉ hoặc hostname.");
@@ -77,14 +86,14 @@ export function parseDatabaseConfig(environment = process.env, { readCa = (path)
       connectionString: url.toString(),
       ssl,
       max: 5,
-      ...(staging ? { min: 5 } : {}),
+      ...(staging || production ? { min: 5 } : {}),
       connectionTimeoutMillis: 5_000,
       idleTimeoutMillis: 10_000,
       statement_timeout: 15_000,
       application_name: "novely-backend",
       // Prisma 7 adapter-pg assumes UTC when normalizing timestamptz values.
       // Startup options affect only these sessions, never ALTER DATABASE/SYSTEM.
-      options: staging
+      options: staging || production
         ? "-c timezone=UTC -c default_transaction_read_only=off -c search_path=pg_catalog,public,pg_temp"
         : profile === "supabase" ? "-c timezone=UTC -c default_transaction_read_only=on" : "-c timezone=UTC",
     }),
