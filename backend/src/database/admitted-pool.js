@@ -18,6 +18,7 @@ export function createAdmittedPool(Pool, options, admit) {
   const admitted = new Set();
   let initializing, initializationDeadline;
   const pool = new Pool({ ...options, min: options.max, async onConnect(client) {
+    const started=performance.now();
     let timer;
     try {
       await Promise.race([
@@ -26,6 +27,9 @@ export function createAdmittedPool(Pool, options, admit) {
           Math.min(ADMISSION_TIMEOUT_MS, Math.max(0, (initializationDeadline ?? Infinity) - Date.now()))); }),
       ]);
       admitted.add(client);
+    } catch(error) {
+      error.admissionElapsedMs=Math.round(performance.now()-started);
+      throw error;
     } finally { clearTimeout(timer); }
     // On rejection pg-pool destroys the socket; it is never leased to Prisma.
   } });

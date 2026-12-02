@@ -1,4 +1,11 @@
+> CURRENT: [Production activation PASS and manual Render release handoff](production-render-release.md). Preparation-stage pending/blocker statements below are historical.
+
 # Novely — Render Free deployment candidate
+
+> Current authority/status: [owner-approved pilot and activation result](production-owner-activation.md).
+> The owner replaced independent review and accepted the stated budget/risks.
+> Technical activation failed and was recovered; do not deploy yet. Earlier
+> pending-review statements below describe the preparation phase.
 
 Publication closeout: the owner accepted the candidate and 83/83 test evidence
 for commit/push on the integration branch. See the concise

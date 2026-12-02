@@ -1,7 +1,7 @@
-import { verifySocialWorkflowPrivileges } from './verify-social-privileges.js';
+import {verifyProductionWorkflows} from './verify-production-workflows.js';
 import { productionFunctionEvidence } from './production-canonical.js';
+import { isApprovedProductionReview, productionApprovalBinding } from './production-approval.js';
 import { verifyProductionPlatformTrust } from './production-platform-trust.js';
-import { verifyAggregatePrivileges } from './verify-social-staging.js';
 import { PRODUCTION_PROFILE, PRODUCTION_TARGET, PRODUCTION_POOL_MAX, PRODUCTION_ROLE_LIMIT, PRODUCTION_MAX_CONCURRENT_INSTANCES } from '../config/production.js';
 import { readFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
@@ -128,30 +128,11 @@ export async function verifyProductionConnection(client, config, { plan = produc
     if (createHash("sha256").update(JSON.stringify(catalog[key])).digest("hex") !== expectedHash) fail();
   }
   if (!isDeepStrictEqual(catalog.sequences.map(s => s.sequencename).sort(), plan.sequenceNames)) fail();
-  phase = "promotion-acl";
-  const signature = plan.promotion.signature;
-  const { rows: [promotion] } = await client.query(`SELECT p.proconfig AS settings,p.proargnames AS names,
-    has_function_privilege(current_user,p.oid,'EXECUTE') AS executable
-    FROM pg_proc p WHERE p.oid=$1::regprocedure`, [signature]);
-  if (!promotion?.executable || !isDeepStrictEqual(promotion.settings, ["search_path=pg_catalog"])
-    || !isDeepStrictEqual(promotion.names, ["p_title", "p_slug", "p_description", "p_status", "p_cover_url"])) fail();
-  const { rows: grants } = await client.query(`SELECT CASE WHEN a.grantee=0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee) END AS grantee,
-    a.privilege_type AS privilege,a.is_grantable AS grantable FROM pg_proc p,
-    LATERAL aclexplode(COALESCE(p.proacl,acldefault('f',p.proowner))) a WHERE p.oid=$1::regprocedure`, [signature]);
-  if (!isDeepStrictEqual([...new Set(grants.map(g => g.grantee))].sort(), [plan.target.role, "postgres"].sort())
-    || grants.some(g => g.privilege !== "EXECUTE" || (g.grantee !== "postgres" && g.grantable))) fail();
-  // Platform superusers/owner-capable administrators retain inherent PostgreSQL
-  // authority. No ordinary role or application-facing role may inherit execution.
-  const { rows: [leak] } = await client.query(`SELECT EXISTS(SELECT FROM pg_roles r JOIN pg_proc p ON p.oid=$1::regprocedure
-    WHERE r.rolname<>$2 AND r.oid<>p.proowner AND has_function_privilege(r.oid,p.oid,'EXECUTE')
-      AND (r.rolname IN ('anon','authenticated','service_role','authenticator')
-        OR (NOT r.rolsuper AND NOT pg_has_role(r.oid,p.proowner,'USAGE')))) AS unexpected`, [signature, plan.target.role]);
-  if (leak?.unexpected !== false) fail();
+  phase = "workflow-acl";
+  await verifyProductionWorkflows(client,plan);
   phase = "preserved-security";
   const { rows: [preserved] } = await client.query(readFileSync(new URL("../../scripts/sql/production-preserved-security.sql", import.meta.url), "utf8"));
   if (preserved?.fingerprint !== plan.preservedSecuritySha256) fail();
-  await verifyAggregatePrivileges(client, fail, plan.target.role);
-  await verifySocialWorkflowPrivileges(client, plan.socialFunctions, plan.target.role);
   phase='platform-trust';
   await verifyProductionPlatformTrust(client,plan.platformTrust);
   return {functionEvidence:functionEvidence.map(({descriptor,...evidence})=>({name:descriptor.name,...evidence}))};
@@ -163,13 +144,11 @@ export async function verifyProductionConnection(client, config, { plan = produc
 // checked-in productionPlan. Never learn/accept a fingerprint from a live target.
 export function assertProductionPlan(plan) {
   const hash = value => typeof value==='string' && /^[a-f0-9]{64}$/.test(value);
-  const fail = () => { throw Object.assign(new Error('Production admission rejected: independent baseline/budget review pending'),{code:'DATABASE_ADMISSION_FAILED'}); };
-  if (!plan || plan.mode!==PRODUCTION_PROFILE || plan.target?.projectRef!==PRODUCTION_TARGET.projectRef
+  const fail = () => { throw Object.assign(new Error('Production admission rejected: baseline/budget review pending or invalid'),{code:'DATABASE_ADMISSION_FAILED'}); };
+  if (!plan || plan.activation?.status==='BLOCKED' || plan.mode!==PRODUCTION_PROFILE || plan.target?.projectRef!==PRODUCTION_TARGET.projectRef
     || plan.target.host!==PRODUCTION_TARGET.host || plan.target.role!==PRODUCTION_TARGET.role
     || plan.target.port!==5432 || plan.target.database!=='postgres' || plan.target.postgresMajor!==17
-    || plan.target.reviewedVersion!==170012 || plan.review?.status!=='APPROVED_INDEPENDENT_REVIEW'
-    || typeof plan.review.reviewer!=='string' || !plan.review.reviewer.trim() || !hash(plan.review.receiptSha256)
-    || !/^[a-f0-9]{40}$/.test(plan.review.sourceGitSha ?? '')
+    || plan.target.reviewedVersion!==170012 || !isApprovedProductionReview(plan.review)
     || plan.connectionBudget?.status!=='APPROVED_REVIEWED_RENDER_PILOT'
     || plan.connectionBudget.backendInstances!==1 || plan.connectionBudget.maxPool!==PRODUCTION_POOL_MAX || plan.connectionBudget.roleConnectionLimit!==PRODUCTION_ROLE_LIMIT
     || plan.connectionBudget.maxConcurrentInstances!==PRODUCTION_MAX_CONCURRENT_INSTANCES
@@ -181,9 +160,17 @@ export function assertProductionPlan(plan) {
     || !plan.platformEventTriggers.every(event=>hash(event.definition_sha256))
     || !Array.isArray(plan.reviewedPublicFunctions) || plan.reviewedPublicFunctions.length!==15
     || !plan.reviewedPublicFunctions.every(fn=>hash(fn.definitionSha256))
-    || plan.platformTrust?.status!=='APPROVED_INDEPENDENT_REVIEW' || plan.platformTrust.projectRef!==PRODUCTION_TARGET.projectRef
+    || !plan.platformTrust || plan.platformTrust.projectRef!==PRODUCTION_TARGET.projectRef
+    || (plan.platformTrust.status==='APPROVED_OWNER_REVIEW'
+      ? !isApprovedProductionReview(plan.platformTrust)
+      : plan.platformTrust.status!=='APPROVED_INDEPENDENT_REVIEW')
     || !hash(plan.platformTrust.identitySha256) || !hash(plan.platformTrust.evidenceReceiptSha256)
     || !/^[a-f0-9]{40}$/.test(plan.platformTrust.sourceGitSha ?? '')
     || !Array.isArray(plan.transitionTables) || plan.transitionTables.length!==21
     || Object.keys(plan.sqlSha256 ?? {}).length!==4 || !Object.values(plan.sqlSha256).every(hash)) fail();
+  if(plan.review.status==='APPROVED_OWNER_REVIEW'){
+    if(plan.platformTrust.status!=='APPROVED_OWNER_REVIEW'
+      ||plan.review.candidateBindingSha256!==productionApprovalBinding(plan)
+      ||!isDeepStrictEqual(plan.review,Object.fromEntries(Object.keys(plan.review).map(key=>[key,plan.platformTrust[key]]))))fail();
+  }else if(plan.platformTrust.status==='APPROVED_OWNER_REVIEW')fail();
 }

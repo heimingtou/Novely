@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
 import {PRODUCTION_TARGET} from '../config/production.js';
+import {isApprovedProductionReview} from './production-approval.js';
 
 const runtime=PRODUCTION_TARGET.role;
 const roots=['postgres','supabase_admin','pg_database_owner'];
@@ -51,7 +52,7 @@ export function isRuntimeManagementEdge(edge){
 }
 
 // This is an evidence digest, never an approval. The checked-in plan must obtain
-// independent review before this digest can be used by actual admission.
+// explicit source/evidence review before this digest can be used by admission.
 export function productionPlatformIdentitySha256(snapshot){
   return hash({roles:[...roots,'cli_login_postgres'].map(name=>{
     const row=snapshot.roles.find(r=>r.rolname===name);if(!row)reject();return pick(row,roleFields);
@@ -104,12 +105,13 @@ export function inspectProductionPlatformEvidence(snapshot,{phase='candidate'}={
       for(const next of adjacency.get(role))if(!seen.has(next)){seen.add(next);queue.push(next);}
     }
   }
-  return {status:'STRUCTURAL_MATCH_PENDING_INDEPENDENT_REVIEW',identitySha256:productionPlatformIdentitySha256(snapshot),
+  return {status:'STRUCTURAL_MATCH_PENDING_REVIEW',identitySha256:productionPlatformIdentitySha256(snapshot),
     roleCount:roles.length,capabilityPairs:capabilities.length};
 }
 
 export function assertProductionPlatformTrust(snapshot,review,options){
-  if(!review||review.status!=='APPROVED_INDEPENDENT_REVIEW'||review.projectRef!==PRODUCTION_TARGET.projectRef
+  if(!review||review.projectRef!==PRODUCTION_TARGET.projectRef
+    ||(review.status==='APPROVED_OWNER_REVIEW'?!isApprovedProductionReview(review):review.status!=='APPROVED_INDEPENDENT_REVIEW')
     ||!isHash(review.evidenceReceiptSha256)||!isHash(review.identitySha256)
     ||!/^[a-f0-9]{40}$/.test(review.sourceGitSha??''))reject();
   const evidence=inspectProductionPlatformEvidence(snapshot,options);

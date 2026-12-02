@@ -1,5 +1,9 @@
 # Novely — Independent review checkpoint
 
+> Historical packet at commit4232261. Owner review now replaces the independent
+> review requirement; no other team member/name is required. See
+> [current authority, evidence and activation result](production-owner-activation.md).
+
 Ngày 02/12/2026. Candidate trên `integration/backend-be01-be06`.
 **PENDING independent approval; chưa activation/deploy.** Người dùng đã chấp nhận
 Render Free candidate và evidence 83/83 targeted tests PASS để xuất bản source.

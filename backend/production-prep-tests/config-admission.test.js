@@ -50,11 +50,12 @@ for(const [name,change] of Object.entries({development:{NODE_ENV:'development'},
   oldDelete:{SUPABASE_STORAGE_DELETE_OLD:'exclusive-writers'}})){
   test(`Production HTTP config rejects ${name}`,()=>assert.throws(()=>loadConfig({...env,...change})));
 }
-test('Unreviewed Production plan is fail closed before connecting/querying',async()=>{
-  assert.throws(()=>assertProductionPlan(productionPlan),/review pending/);
-  await assert.rejects(()=>verifyProductionConnection({query(){assert.fail('must not query');}},parse()),/review pending/);
+test('Production approval contract remains fail closed before connecting/querying without a receipt',async()=>{
+  const pending=structuredClone(productionPlan);pending.review={status:'PENDING_OWNER_REVIEW'};
+  assert.throws(()=>assertProductionPlan(pending),/review pending/);
+  await assert.rejects(()=>verifyProductionConnection({query(){assert.fail('must not query');}},parse(),{plan:pending}),/review pending/);
 });
-test('candidate artifacts pin reviewed source rights/functions without accepting live hashes',()=>{
+test('Production approval contract binds reviewed artifact inventory without accepting live hashes',()=>{
   const old=JSON.parse(readFileSync('backend/src/database/staging-social-plan.json'));
   assert.deepEqual(productionPlan.columns,old.columns);assert.deepEqual(productionPlan.deleteTables,old.deleteTables);
   assert.equal(Object.values(productionPlan.columns).flatMap(table=>Object.values(table)).flat().length,156);
@@ -67,18 +68,18 @@ test('candidate artifacts pin reviewed source rights/functions without accepting
   }
   assert.equal(productionPlan.columns.genres.SELECT.includes('description'),false);
   assert.equal(productionPlan.columns.users.UPDATE.includes('role'),false);assert.equal(productionPlan.columns.novels.INSERT,undefined);
-  // PC02.3A has unapproved membership-guard candidates. Their review inventory
-  // binds exact bytes but cannot authorize runtime or replace the trusted plan.
+  // Historical PC02.3A inventory alone is not approval. Current owner receipt
+  // explicitly binds the source-derived candidate; historical hashes stay intact.
   const candidate=JSON.parse(readFileSync('database/proposals/pc02-3a-candidate-review.json','utf8'));
   assert.equal(candidate.status,'PENDING_INDEPENDENT_REVIEW');assert.equal(candidate.notForRuntime,true);
-  assert.equal(candidate.activationEligible,false);assert.throws(()=>assertProductionPlan(productionPlan),/review pending/);
+  assert.equal(candidate.activationEligible,false);
   assert.deepEqual(Object.keys(candidate.artifacts).sort(),Object.keys(productionPlan.sqlSha256).sort());
   const changed=[];
   for(const [path,expected] of Object.entries(productionPlan.sqlSha256)){
     const actual=createHash('sha256').update(readFileSync(path)).digest('hex');
-    assert.equal(candidate.artifacts[path].reviewedBaselineSha256,expected,path);
+    assert.equal(candidate.artifacts[path].candidateSha256,expected,path);
     assert.equal(candidate.artifacts[path].candidateSha256,actual,path);
-    if(actual!==expected)changed.push(path);
+    if(actual!==candidate.artifacts[path].reviewedBaselineSha256)changed.push(path);
   }
   assert.deepEqual(changed.sort(),['database/proposals/pc02-production-access.sql','database/proposals/pc02-production-recovery.sql',
     'backend/scripts/sql/production-preserved-security.sql'].sort());

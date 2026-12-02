@@ -1,4 +1,4 @@
-> Render Free update (02/12/2026): the current **unapproved** Production candidate is pool1 per instance, role limit2, at most two overlapping instances. Historical pool5/no-overlap budgets below are superseded for this candidate. Follow [Render checklist](render-free-production-preparation.md); all independent review, fresh drift checks and controlled recovery gates still apply. Local/Staging remain unchanged. Business ingress defaults closed.
+> Current owner-review authority (02/12/2026): the owner replaced independent review and authorized the limited Render pilot; no reviewer name required. Attempt05 activation/runtime gates PASS, business ingress closed, Render deployment manual pending. See [release evidence/handoff](production-render-release.md). Identity/TLS/ACL/RLS/fingerprint/trust gates remain mandatory. Earlier failures/independent-review/pool5 requirements below are historical and superseded only as to authority/budget, not technical checks. SQL bytes remain unchanged.
 
 # PC02.3 — Production runtime activation runbook candidate
 

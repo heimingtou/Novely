@@ -1,5 +1,6 @@
 import {createHash} from 'node:crypto';
 import {productionPlatformIdentitySha256} from '../src/database/production-platform-trust.js';
+import {OWNER_REVIEW_LIMITATIONS,OWNER_REVIEW_SCOPES} from '../src/database/production-approval.js';
 const digest=value=>createHash('sha256').update(value).digest('hex');
 export function platformFixture({baseline=false}={}){
   const role=(rolname,extra={})=>({rolname,rolsuper:false,rolinherit:false,rolcanlogin:false,
@@ -27,4 +28,11 @@ export function platformReview(snapshot){
   return {status:'APPROVED_INDEPENDENT_REVIEW',projectRef:'sctbtzvlzrhrhqveceln',
     evidenceReceiptSha256:digest('synthetic review receipt'),sourceGitSha:'a'.repeat(40),
     identitySha256:productionPlatformIdentitySha256(snapshot)};
+}
+export function ownerReview(candidateBindingSha256='b'.repeat(64)){
+  return {status:'APPROVED_OWNER_REVIEW',authority:'project-owner',reviewer:null,independentReview:false,
+    projectRef:'sctbtzvlzrhrhqveceln',sourceGitSha:'a'.repeat(40),receiptSha256:digest('synthetic owner receipt'),
+    candidateBindingSha256,provenance:{kind:'authorized-user-in-session',recordedAt:'2026-12-02T00:00:00.000Z',
+      authorizationSha256:digest('SYNTHETIC OWNER INSTRUCTION, NOT AN ACTUAL APPROVAL')},
+    acceptedLimitations:[...OWNER_REVIEW_LIMITATIONS],scopes:[...OWNER_REVIEW_SCOPES]};
 }

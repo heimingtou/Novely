@@ -1,4 +1,4 @@
-# Candidate only: independent Production review/activation is still pending.
+# Owner-approved Production runtime verified; first Render deployment ingress closed.
 # Repository root is intentional: admission verifies database/proposals SQL bytes.
 services:
   - type: web

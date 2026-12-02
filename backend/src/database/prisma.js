@@ -6,6 +6,7 @@ import { verifyAuthStaging } from "./verify-auth-staging.js";
 import { verifyNovelStaging } from "./verify-novel-staging.js";
 import { verifyLibraryStaging } from "./verify-library-staging.js";
 import { createAdmittedPool, bindAdmission, ACQUISITION_MAX_WAIT_MS } from './admitted-pool.js';
+import {databaseStartupDiagnostic} from './startup-diagnostic.js';
 
 let runtimePromise;
 let shutdownPromise;
@@ -22,10 +23,17 @@ async function createRuntime() {
   const verifier = { 'supabase-auth-staging': verifyAuthStaging, 'supabase-novel-staging': verifyNovelStaging,
     'supabase-library-staging': verifyLibraryStaging, 'supabase-social-staging': verifySocialStaging,
     'supabase-social-production': verifyProductionConnection }[config.profile];
-  const state = verifier ? createAdmittedPool(pg.Pool, config.pool, client => verifier(client, config)) : null;
+  const state = verifier ? createAdmittedPool(pg.Pool, config.pool, async client => {
+    const started=performance.now();
+    const result=await verifier(client, config);
+    if(config.profile==='supabase-social-production')console.info('[database] Production admission completed',
+      {elapsedMs:Math.round(performance.now()-started)});
+    return result;
+  }) : null;
   const pool = state?.pool ?? new pg.Pool({ ...config.pool,
     ...(config.profile === 'supabase' ? { onConnect: client => verifySupabaseConnection(client, config) } : {}) });
   pool.on("error", () => console.error("[database] Idle connection failed; details hidden."));
+  let phase='pool-admission';
   try {
     if (state) await state.initialize();
     else if (config.profile === 'supabase') {
@@ -34,15 +42,19 @@ async function createRuntime() {
       const initialConnection = await pool.connect();
       initialConnection.release();
     }
+    phase='prisma-construction';
     const adapter = new PrismaPg(pool, { schema: config.schema, disposeExternalPool: false });
     const prisma = new PrismaClient({ adapter, log: [], errorFormat: "minimal",
       ...(state ? { transactionOptions: { maxWait: ACQUISITION_MAX_WAIT_MS, timeout: 5_000 } } : {}) });
     if (state) bindAdmission(prisma, state);
     return { pool, prisma, state };
   } catch (cause) {
-    await pool.end();
+    try { await pool.end(); }
+    catch { console.error('[database] Pool cleanup failed; original initialization cause retained.'); }
     const error = new Error("Không khởi tạo được Prisma Client; kiểm tra generation và cấu hình database.", {cause});
     if (state) error.code = 'DATABASE_ADMISSION_FAILED';
+    error.databasePhase=phase;
+    console.error('[database] Runtime initialization failed',databaseStartupDiagnostic(error));
     throw error;
   }
 }

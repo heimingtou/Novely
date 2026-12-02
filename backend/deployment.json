@@ -20,11 +20,12 @@
   "nodeProcesses": 1,
   "maxDatabaseConnections": 1,
   "rollingOverlap": true,
-  "productionActivationReady": false,
+  "productionActivationReady": true,
   "environmentTemplate": ".env.production.example",
-  "instructions": "Render Free candidate: root render.yaml preserves SQL artifacts. No activation before independent approval and resource-budget review. Single process per instance; at most two overlapping instances. See docs/render-free-production-preparation.md.",
+  "instructions": "Production runtime activation/admission/singleton/HTTP PASS. Manual Render Free deploy pending, ingress closed; repository-root build retains SQL files. Follow docs/production-render-release.md. Pool1/instance, overlap2/role limit2.",
   "maxConcurrentInstances": 2,
   "aggregateDatabaseConnections": 2,
   "roleConnectionLimit": 2,
-  "productionBusinessIngress": "closed"
+  "productionBusinessIngress": "closed",
+  "renderDeploymentVerified": false
 }

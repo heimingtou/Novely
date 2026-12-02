@@ -41,10 +41,10 @@ test('canonicalization never changes multiline string or nested dollar literal d
   }
   const f=definitionFixture();assert.throws(()=>productionFunctionEvidence({...f,definitionSha256:'0'.repeat(64)},f),/rejected/);
 });
-test('Production platform baseline/candidate require distinct runtime inventory and independent provenance',()=>{
+test('Production approval contract separates platform baseline/candidate and review provenance',()=>{
   for(const phase of ['baseline','candidate']){
     const s=platformFixture({baseline:phase==='baseline'}),review=platformReview(s);
-    assert.equal(inspectProductionPlatformEvidence(s,{phase}).status,'STRUCTURAL_MATCH_PENDING_INDEPENDENT_REVIEW');
+    assert.equal(inspectProductionPlatformEvidence(s,{phase}).status,'STRUCTURAL_MATCH_PENDING_REVIEW');
     assert.equal(assertProductionPlatformTrust(s,review,{phase}).status,'PASS');
     for(const r of [undefined,{...review,status:'PENDING'},{...review,identitySha256:'0'.repeat(64)},
       {...review,sourceGitSha:null},{...review,evidenceReceiptSha256:null},{...review,projectRef:'bcttdqldlvqtmepxhxwz'}])
