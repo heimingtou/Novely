@@ -17,6 +17,7 @@
     "test:staging-prep": "node --test staging-prep-tests/*.test.js",
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
+    "build": "npm run db:production:generate",
     "test": "node --test tests/*.test.js",
     "test:db": "node --test --test-concurrency=1 integration/*.test.js",
     "test:db:prisma": "node --test integration/prisma.test.js",
