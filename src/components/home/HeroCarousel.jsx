@@ -35,11 +35,11 @@ export default function HeroCarousel({ slides, locale }) {
           
         {slides.map((item, index) => (
           <div
-            className={`home-hero__slide${index === activeIndex ? " is-active" : ""}`}
+            className={`home-hero__slide home-hero__slide--torn${index === activeIndex ? " is-active" : ""}`}
             key={item.id}
             aria-hidden={index !== activeIndex}
           >
-           
+           <div className="home-hero__torn-frame">
             <Image
               className="home-hero__image"
               src={item.image}
@@ -48,6 +48,7 @@ export default function HeroCarousel({ slides, locale }) {
               sizes="(max-width: 760px) 62vw, (max-width: 1100px) 34vw, 420px"
               fetchPriority={index === 0 ? "high" : "auto"}
             />
+            </div>
           </div>
         ))}
       </div>
@@ -68,9 +69,9 @@ export default function HeroCarousel({ slides, locale }) {
             {isEnglish ? "Start reading" : "Bắt đầu đọc"}
             <ChevronRight size={18} aria-hidden="true" />
           </Link>
-          <Link className="home-hero__secondary" href="/search">
+          {/* <Link className="home-hero__secondary" href="/search">
             {isEnglish ? "Explore the library" : "Khám phá thư viện"}
-          </Link>
+          </Link> */}
         </div>
       </div>
 
