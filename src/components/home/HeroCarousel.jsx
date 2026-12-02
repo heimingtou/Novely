@@ -32,7 +32,7 @@ export default function HeroCarousel({ slides, locale }) {
   return (
     <section className="home-hero" aria-roledescription="carousel" aria-label={isEnglish ? "Featured stories" : "Truyện nổi bật"}>
       <div className="home-hero__slides ">
-          
+
         {slides.map((item, index) => (
           <div
             className={`home-hero__slide home-hero__slide--torn${index === activeIndex ? " is-active" : ""}`}

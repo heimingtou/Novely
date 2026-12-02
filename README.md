@@ -1,5 +1,7 @@
 # Novely
 
+Backend BE01–BE06: [bàn giao, chạy local, contracts và deployment preparation](BACKEND_HANDOVER.md).
+
 Trang đọc truyện chữ: `/novels/demo` → chọn chương hoặc **Đọc từ đầu**.
 
 Xem [hướng dẫn Trang đọc](docs/reading-page.md) để chạy thử, kiểm thử và tìm hiểu phạm vi lưu dữ liệu trên trình duyệt.

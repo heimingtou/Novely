@@ -1,0 +1,258 @@
+{
+  "status": "PENDING_INDEPENDENT_REVIEW",
+  "activationApproved": false,
+  "projectRef": "sctbtzvlzrhrhqveceln",
+  "sourceGitSha": "1fb980372738e963595138d1e4c9e5734a65a202",
+  "reviewer": null,
+  "provenance": "Prior PC02.3A trust/catalog receipts + fresh serial public backup and isolated Local replay; no new full security audit.",
+  "candidateInventory": "database/proposals/pc02-3a-candidate-review.json",
+  "proposedTrust": {
+    "status": "PENDING_INDEPENDENT_REVIEW",
+    "projectRef": "sctbtzvlzrhrhqveceln",
+    "identitySha256": "01b584accce11eac15fff1aa17a9672b2fff34ba8758cfb39936f54ab16cb401",
+    "evidenceReceiptSha256": "859e5bd98c657429c8d65b911d1ef2ddb57a0d7c4634f84242708f3825641912",
+    "sourceGitSha": "1fb980372738e963595138d1e4c9e5734a65a202",
+    "limitation": "Catalog structure matches; operator identity/lifecycle and independent review not attested.",
+    "evidenceCaptureSourceGitSha": "5bf47d3058c46d9168d6394b26c602e2df3a64bb"
+  },
+  "proposedConstraints": {
+    "reviewedSourceSha256": "260575de2dcd5e4600f0a1544148b8dc25d1909e13d7068aa7818e24e69b45b6",
+    "sourceDerivedCandidateSha256": "2fa9008f57dceb30ac9bd2695b78791a0d5c19574d4a659e83945859e01ea8e2",
+    "observedMatchesSourceDerived": true,
+    "changes": [
+      {
+        "table": "chapters",
+        "name": "ck_chapters_status",
+        "column": "status",
+        "values": [
+          "draft",
+          "published"
+        ],
+        "change": "whole varchar[] to text[] cast versus per-element text casts"
+      },
+      {
+        "table": "novels",
+        "name": "ck_novels_status",
+        "column": "status",
+        "values": [
+          "ongoing",
+          "completed"
+        ],
+        "change": "whole varchar[] to text[] cast versus per-element text casts"
+      },
+      {
+        "table": "profiles",
+        "name": "ck_profiles_gender",
+        "column": "gender",
+        "values": [
+          "male",
+          "female",
+          "other"
+        ],
+        "change": "whole varchar[] to text[] cast versus per-element text casts"
+      },
+      {
+        "table": "users",
+        "name": "ck_users_role",
+        "column": "role",
+        "values": [
+          "reader",
+          "author",
+          "admin"
+        ],
+        "change": "whole varchar[] to text[] cast versus per-element text casts"
+      }
+    ]
+  },
+  "proposedPreservedSecuritySha256": "aa8c2bdb7342c70a9f68c839443025eacd78bed5d1aaf51a62bfe5cc22544c7f",
+  "sqlArtifacts": {
+    "database/proposals/pc02-production-access.sql": {
+      "reviewedBaselineSha256": "0f27c740cf59dc50a893f2b8a3638b5df7b490c46ac6efb6629f2490aa9830cf",
+      "candidateSha256": "8ccc3fca29447eb51a3b2a81ebb72bbaab3301a481dd272c275569050101330b"
+    },
+    "database/proposals/pc02-production-recovery.sql": {
+      "reviewedBaselineSha256": "cb70cac92a9eb5da9bdde61bd07cc7bd3e3cbf198f0d59f51c022bf99846644e",
+      "candidateSha256": "05a865db2906979e6620aed25fedd08ebac9fcffc4c81afaaa7e70717ecbb468"
+    },
+    "backend/scripts/sql/production-preserved-security.sql": {
+      "reviewedBaselineSha256": "dfb5122baa9f0e2ecbfa346af94a0265620f9c5a46c3fac1a15d711649e01918",
+      "candidateSha256": "fa659416d65ebfd016ea1c1688ed4aa153a3029db8c866dc319906fd886e31f0"
+    },
+    "backend/src/database/production-policies.json": {
+      "reviewedBaselineSha256": "23652c9fc3720ec289331dc1e0f5d3e20391918c55f39de25115d62a2eeb46cb",
+      "candidateSha256": "23652c9fc3720ec289331dc1e0f5d3e20391918c55f39de25115d62a2eeb46cb"
+    }
+  },
+  "backupSha256": "c1857ae8b6aa5e9a59413ed893a4e3b7ca7dda26cef8637cef58e7ddbe97f613",
+  "omissions": [
+    "Operator CLI lifecycle confirmation pending",
+    "Shared Supavisor client metric unavailable",
+    "Memory commitment above CommitLimit; runtime pool5 not enabled",
+    "Preserved security digest is historical reviewed-recipe observation; independent review and fresh activation-window comparison required"
+  ],
+  "connectionBudgetProposal": {
+    "runtimeInstances": 1,
+    "nodeProcesses": 1,
+    "maxPool": 1,
+    "roleConnectionLimit": 2,
+    "rollingOverlap": true,
+    "databaseHeadroom": 10,
+    "sharedClientHeadroom": 20,
+    "maxExistingDatabaseBudget": 45,
+    "maxExistingSharedClientBudget": 178,
+    "status": "PENDING_REVIEW_RENDER_PILOT_MEMORY_AND_CLIENT_EVIDENCE",
+    "maxConcurrentInstances": 2,
+    "aggregatePoolMax": 2
+  },
+  "resourceGateProposal": {
+    "commitRatioMaximum": 0.9,
+    "availableMemoryFractionMinimum": 0.2,
+    "noNewOom": true,
+    "noSustainedSwapOut": true,
+    "status": "OPERATOR_REVIEW_REQUIRED"
+  },
+  "proposedPlatformEventTriggers": [
+    {
+      "name": "issue_graphql_placeholder",
+      "tags": [
+        "DROP EXTENSION"
+      ],
+      "event": "sql_drop",
+      "schema": "extensions",
+      "enabled": "O",
+      "function": "set_graphql_placeholder",
+      "owner": "supabase_admin",
+      "definer": false,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "definition_sha256": "b0cadab880dc68f569b3e01057dc6f5acee9d05e122de6f4256130ae330bbcec"
+    },
+    {
+      "name": "issue_pg_cron_access",
+      "tags": [
+        "CREATE EXTENSION"
+      ],
+      "event": "ddl_command_end",
+      "schema": "extensions",
+      "enabled": "O",
+      "function": "grant_pg_cron_access",
+      "owner": "supabase_admin",
+      "definer": false,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "definition_sha256": "eb3fa2e82a0135bc04a6236f93331911861c91b45d72cba5d9c03c1be2c34b4c"
+    },
+    {
+      "name": "issue_pg_graphql_access",
+      "tags": [
+        "CREATE EXTENSION"
+      ],
+      "event": "ddl_command_end",
+      "schema": "extensions",
+      "enabled": "O",
+      "function": "grant_pg_graphql_access",
+      "owner": "supabase_admin",
+      "definer": false,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "definition_sha256": "9ec845adab4ba00bbf7740458b6c4461094697023f0f7adc693b373e2ea54f68"
+    },
+    {
+      "name": "issue_pg_net_access",
+      "tags": [
+        "CREATE EXTENSION"
+      ],
+      "event": "ddl_command_end",
+      "schema": "extensions",
+      "enabled": "O",
+      "function": "grant_pg_net_access",
+      "owner": "supabase_admin",
+      "definer": false,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "definition_sha256": "e38c4060751c9695123350596f1cb0d0c943015f3267a2a455d8efe02c711184"
+    },
+    {
+      "name": "pgrst_ddl_watch",
+      "tags": null,
+      "event": "ddl_command_end",
+      "schema": "extensions",
+      "enabled": "O",
+      "function": "pgrst_ddl_watch",
+      "owner": "supabase_admin",
+      "definer": false,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "definition_sha256": "66c99caf2c3af1e5160a809bbd7dc47ae9fb7e583d782168a67402965864c0c2"
+    },
+    {
+      "name": "pgrst_drop_watch",
+      "tags": null,
+      "event": "sql_drop",
+      "schema": "extensions",
+      "enabled": "O",
+      "function": "pgrst_drop_watch",
+      "owner": "supabase_admin",
+      "definer": false,
+      "settings": [
+        "search_path=\"\""
+      ],
+      "definition_sha256": "853337f0cff2faf3f88c785e0a8a1910b60f9967ed5f9f1f6df4ea0c18a37385"
+    }
+  ],
+  "platformEventEvidence": {
+    "receiptSha256": "2a02bf97ba01c4e66bf6eea1fc5d8c82113ef155e668c3eaf16b6f46ab4e854c",
+    "bodyHashesUnchangedSinceRo3": true
+  },
+  "renderCandidate": {
+    "plan": "free",
+    "independentApproval": false,
+    "businessIngress": "closed",
+    "sourceCommit": "1fb980372738e963595138d1e4c9e5734a65a202",
+    "workingTreeChangesRequireReview": true,
+    "artifactSha256": {
+      "BACKEND_HANDOVER.md": "bc12ad8388b397d32c0291f4d83c97ae9c383707503d00adc88739f2b725788b",
+      "backend/.env.production.example": "5979732c5cf7e4db705a3c9624968e122969303d2bf7bb0b76cdd6d0601a9e11",
+      "backend/deployment.json": "901feea817ca40c6fbe6ae3ba1e8594a46e3c646fa6ee4cbbb77288322fd7286",
+      "backend/production-prep-tests/bff.test.js": "e954c6ea00659f934cceeaafdcd03c4f7200fd83ac1c40ecedc3f3e1b76f0d89",
+      "backend/production-prep-tests/config-admission.test.js": "c1e8b2c301591b327dade0f2e8406cf136f4b6d00bdbf4ccf2d4ed6115db00f7",
+      "backend/production-prep-tests/platform-trust.fixture.js": "376829866bf24788783a8ac940735fd454812370e012c0a485492a5202ed02af",
+      "backend/production-prep-tests/render.test.js": "be4f8f110298434e5cef42d9bfcc069a36303c0866040fc42feb9cb546424363",
+      "backend/production-prep-tests/sql-local.test.js": "12bb2bb6ef095358d7208e4aec6dedebf4082071f9f0a0d69043f58b2a206b35",
+      "backend/production-prep-tests/verifier.test.js": "a18ad9a8585e439a91c07088d1ce5c6f7f407a704fc9acddbfc315fa7b0a1557",
+      "backend/social-tests/render-pool.local.test.js": "46afb3ccce66a31bd5d434d43cdc7a5de5386900726be3612fcbcee3e427832a",
+      "backend/src/app.js": "eb909c34160f270a34ae9ca9a23aa50fd624a302e8a7c230d5c1702e6e45ec4b",
+      "backend/src/config/database.js": "723a0a873725c62d79e85cc025125c5efa9cde4d4fa676d0ed0a04519679565a",
+      "backend/src/config/env.js": "d45e8e742e236ef4e28761befbc5a46284711fbbb60e6c1641d1e1f46b2183d0",
+      "backend/src/config/production.js": "91696c87e799a02e7ce584209d74361ff0320354efcb7eafb2b1586248f8c81e",
+      "backend/src/database/production-plan.json": "8d543241a579a7ffe5173131d856af7dec33e2e760c7547c128e16608830c51a",
+      "backend/src/database/verify-production.js": "35b42e10c6adee4c4787f27f7ded733d6f9536c0731f4e4a28ee5e3b4d0e4f8f",
+      "database/proposals/pc02-3a-candidate-review.json": "c1fc86ab644714f348c5984667736c509883d266cdf965ae9c1dca60c355a165",
+      "database/proposals/pc02-production-access.sql": "8ccc3fca29447eb51a3b2a81ebb72bbaab3301a481dd272c275569050101330b",
+      "docs/final-production-preparation.md": "4770c827516255b3bcc743e69842b1ce1ed271bd045bf13a98aacb3f13b29e35",
+      "docs/pc02-3-production-cutover-runbook.md": "5164ce9c124c2345a393131fcc6e290d309de055460171d3d09d701eadd2df1b",
+      "docs/render-free-production-preparation.md": "8786d0e56cbf59ed0b1b125fc0cccfcfe77851787d04d3ed241493a2084b985b",
+      "render.yaml": "ee9160b5e604b82d14156f34d0d6831a4a23fe4c2b309b9b4b57cea430967420",
+      "src/server/backend-auth-user.js": "a2775cd33a060735754a21d9e8ae4ebdf32c6144bf8fc50b27f5284a3cc7932c",
+      "docs/production-independent-review-summary.md": "5b3755c67346b32a76bffd25552c43bb0f825b4f3a1c06feafe23da4e4c06652"
+    },
+    "observedOriginMainSha": "1fc11e7274fc26373a2001aef8476993324af241",
+    "validation": {
+      "uniqueTargetedTests": 83,
+      "passed": 83,
+      "cloudAdmissionRun": false,
+      "renderDeploymentRun": false
+    }
+  },
+  "publication": {
+    "candidateAcceptedForPublication": true,
+    "independentApproval": false,
+    "testEvidenceReused": true,
+    "commitBinding": "Review the containing published Git commit. sourceGitSha fields retain pre-publication evidence provenance."
+  }
+}

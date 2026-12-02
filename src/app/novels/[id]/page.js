@@ -6,7 +6,9 @@ import { getServerI18n } from "@/lib/i18n/server";
 import ChapterList from "@/components/novel-detail/ChapterList";
 import NovelActions from "@/components/novel-detail/NovelActions";
 import ResumeReading from "@/components/novel-detail/ResumeReading";
+import NovelReviews, { NovelStatistics } from "@/components/novel-detail/NovelSocial";
 import { getNovelDetail } from "@/server/services/catalog";
+import { getNovel } from "@/server/services/novels";
 
 export async function generateMetadata({ params }) {
   const { id } = await params;
@@ -21,6 +23,7 @@ export default async function NovelDetailPage({ params }) {
   const novel = await getNovelDetail(id);
   // Truyện không tồn tại hoặc chưa xuất bản (tác giả quản lý bản nháp ở /Writer/novels/:id).
   if (!novel) notFound();
+  const raw = await getNovel(id);
 
   return (
     <div className="mx-auto w-full max-w-5xl px-6 py-10" lang={locale}>
@@ -60,21 +63,18 @@ export default async function NovelDetailPage({ params }) {
           </div>
 
           {/* Thống kê */}
-          <div className="mt-5 flex flex-wrap gap-6">
-            <p>⭐ {novel.rating ?? "—"}/5 <span className="text-sm text-muted">({novel.reviewCount})</span></p>
-            <p>👁 {novel.views} {t("lượt xem")}</p>
-            <p>❤ {novel.likes}</p>
-          </div>
+          <NovelStatistics key={raw.novel_id} novelId={raw.novel_id} rating={novel.rating} reviewCount={novel.reviewCount} views={novel.views} likes={novel.likes} />
         </div>
       </section>
 
-      <ResumeReading novel={novel} />
+      <ResumeReading novel={novel} novelId={raw.novel_id} />
 
       {/* Library và Share */}
-      <NovelActions novelTitle={novel.title} />
+      <NovelActions novelTitle={novel.title} novelId={raw.novel_id} />
 
       {/* Danh sách chương */}
       <ChapterList novelId={novel.id} chapters={novel.chapters} />
+      <NovelReviews novelId={raw.novel_id} authorId={raw.author?.user_id} />
 
     </div>
   );

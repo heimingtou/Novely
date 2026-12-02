@@ -1,0 +1,88 @@
+{
+  "status": "PENDING_INDEPENDENT_REVIEW",
+  "notForRuntime": true,
+  "purpose": "Review inventory only; never admitted as a trusted manifest or imported by runtime.",
+  "projectRef": "sctbtzvlzrhrhqveceln",
+  "sourceGitSha": "5bf47d3058c46d9168d6394b26c602e2df3a64bb",
+  "evidenceReceiptSha256": "859e5bd98c657429c8d65b911d1ef2ddb57a0d7c4634f84242708f3825641912",
+  "artifacts": {
+    "database/proposals/pc02-production-access.sql": {
+      "reviewedBaselineSha256": "0f27c740cf59dc50a893f2b8a3638b5df7b490c46ac6efb6629f2490aa9830cf",
+      "candidateSha256": "8ccc3fca29447eb51a3b2a81ebb72bbaab3301a481dd272c275569050101330b"
+    },
+    "database/proposals/pc02-production-recovery.sql": {
+      "reviewedBaselineSha256": "cb70cac92a9eb5da9bdde61bd07cc7bd3e3cbf198f0d59f51c022bf99846644e",
+      "candidateSha256": "05a865db2906979e6620aed25fedd08ebac9fcffc4c81afaaa7e70717ecbb468"
+    },
+    "backend/scripts/sql/production-preserved-security.sql": {
+      "reviewedBaselineSha256": "dfb5122baa9f0e2ecbfa346af94a0265620f9c5a46c3fac1a15d711649e01918",
+      "candidateSha256": "fa659416d65ebfd016ea1c1688ed4aa153a3029db8c866dc319906fd886e31f0"
+    },
+    "backend/src/database/production-policies.json": {
+      "reviewedBaselineSha256": "23652c9fc3720ec289331dc1e0f5d3e20391918c55f39de25115d62a2eeb46cb",
+      "candidateSha256": "23652c9fc3720ec289331dc1e0f5d3e20391918c55f39de25115d62a2eeb46cb"
+    }
+  },
+  "constraints": {
+    "reviewedSourceSha256": "260575de2dcd5e4600f0a1544148b8dc25d1909e13d7068aa7818e24e69b45b6",
+    "sourceDerivedCandidateSha256": "2fa9008f57dceb30ac9bd2695b78791a0d5c19574d4a659e83945859e01ea8e2",
+    "observedMatchesSourceDerived": true,
+    "changes": [
+      {
+        "table": "chapters",
+        "name": "ck_chapters_status",
+        "column": "status",
+        "values": [
+          "draft",
+          "published"
+        ],
+        "change": "whole varchar[] to text[] cast versus per-element text casts"
+      },
+      {
+        "table": "novels",
+        "name": "ck_novels_status",
+        "column": "status",
+        "values": [
+          "ongoing",
+          "completed"
+        ],
+        "change": "whole varchar[] to text[] cast versus per-element text casts"
+      },
+      {
+        "table": "profiles",
+        "name": "ck_profiles_gender",
+        "column": "gender",
+        "values": [
+          "male",
+          "female",
+          "other"
+        ],
+        "change": "whole varchar[] to text[] cast versus per-element text casts"
+      },
+      {
+        "table": "users",
+        "name": "ck_users_role",
+        "column": "role",
+        "values": [
+          "reader",
+          "author",
+          "admin"
+        ],
+        "change": "whole varchar[] to text[] cast versus per-element text casts"
+      }
+    ]
+  },
+  "proposedPlatformTrust": {
+    "status": "PENDING_INDEPENDENT_REVIEW",
+    "projectRef": "sctbtzvlzrhrhqveceln",
+    "identitySha256": "01b584accce11eac15fff1aa17a9672b2fff34ba8758cfb39936f54ab16cb401",
+    "evidenceReceiptSha256": "859e5bd98c657429c8d65b911d1ef2ddb57a0d7c4634f84242708f3825641912",
+    "sourceGitSha": "5bf47d3058c46d9168d6394b26c602e2df3a64bb",
+    "limitation": "Catalog structure matches; operator identity/lifecycle and independent review not attested."
+  },
+  "statistics": {
+    "missing": 2,
+    "zeroViews": true
+  },
+  "activationEligible": false
+}

@@ -1,66 +1,109 @@
-"use client";
+﻿"use client";
+import { useCallback, useEffect, useState } from "react";
+import { LogIn, MessageCircle, Send, Trash2, UserRound } from "lucide-react";
 import { useI18n } from "@/components/i18n/LocaleProvider";
+import { useSession } from "@/components/auth/SessionProvider";
+import { useRouter } from "next/navigation";
+import { readSocial, accountSocial } from "@/app/social/actions";
+import { commentText } from "@/lib/social-model.mjs";
+import SocialLike from "@/components/social/SocialLike";
+import { useSocialScope } from "@/components/social/useSocialScope";
 
-import { useState } from "react";
-import { Heart, LogIn, MessageCircle, Send, ThumbsUp, Trash2, UserRound } from "lucide-react";
-import { normalizeComments, normalizeReaction } from "@/lib/reader-model.mjs";
-import { useDemoSession } from "@/lib/useDemoSession";
-import { useReaderStorage } from "./useReaderStorage";
-
-const EMPTY = [];
-const REACTIONS = [{ id: "love", label: "Yêu thích", icon: Heart }, { id: "like", label: "Hay quá", icon: ThumbsUp }, { id: "wow", label: "Bất ngờ", emoji: "✦" }];
-
-export default function ReaderDiscussion({ storageKey }) {
-  const { t, locale } = useI18n();
-  const { account, ready: sessionReady, signIn } = useDemoSession();
-  const [comments, setComments, ready] = useReaderStorage(`${storageKey}:comments`, EMPTY, normalizeComments);
-  const [reaction, setReaction] = useReaderStorage(`${storageKey}:reaction`, null, normalizeReaction);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
-  function submit(event) {
+export default function ReaderDiscussion({ chapterId }) {
+  const { user } = useSession();
+  return <Discussion key={`${user?.id ?? "guest"}:${chapterId}`} chapterId={chapterId} user={user} />;
+}
+function Discussion({ chapterId, user }) {
+  const { t } = useI18n(), router = useRouter();
+  const changed = useCallback(() => window.dispatchEvent(new CustomEvent("novely-comments-refresh", { detail: chapterId })), [chapterId]);
+  return <section id="chapter-discussion" className="reader-panel reader-discussion" aria-labelledby="discussion-heading">
+    <div className="reader-reaction-section"><span className="reader-eyebrow">{t("GẤP LẠI MỘT TRANG SÁCH")}</span><h2>{t("Bạn thấy chương này thế nào?")}</h2>
+      <div className="reader-reactions"><SocialLike kind="chapter" target={chapterId} className="reader-button" /></div>
+    </div>
+    <div className="reader-section-heading"><h2 id="discussion-heading"><MessageCircle size={21} /> {t("Bình luận")}</h2></div>
+    {user ? <CommentForm chapterId={chapterId} accountId={user.id} name={user.username} onSaved={changed} /> :
+      <div className="reader-comment-login"><p>{t("Vui lòng đăng nhập để bình luận.")}</p><button type="button" className="reader-button" onClick={() => router.push(`/auth?next=${encodeURIComponent(window.location.pathname)}`)}><LogIn size={17} />{t("Đăng nhập")}</button></div>}
+    <CommentList chapterId={chapterId} user={user} changed={changed} />
+  </section>;
+}
+function CommentForm({ chapterId, accountId, parentId = null, name, initial = "", editingId, onSaved, onCancel }) {
+  const { t } = useI18n();
+  const [content, setContent] = useState(initial), [error, setError] = useState(""), [uncertain, setUncertain] = useState(false);
+  const { mutate, pending } = useSocialScope(accountId, editingId ?? parentId ?? chapterId);
+  async function submit(event) {
     event.preventDefault();
-    const form = event.currentTarget;
-    const data = new FormData(form);
-    if (!account) { setError(t("Vui lòng đăng nhập để bình luận.")); return; }
-    const name = account.name;
-    const text = String(data.get("comment") || "").trim();
-    if (!text) { setError(t("Vui lòng nhập nội dung bình luận.")); return; }
-    setComments((current) => [{ id: crypto.randomUUID(), name, text, date: new Date().toISOString() }, ...current].slice(0, 100));
-    form.elements.comment.value = "";
-    setError("");
-    setNotice(t("Đã lưu bình luận trên trình duyệt này."));
+    let text;
+    try { text = commentText(content); } catch (error) { setError(error.message); return; }
+    const result = await mutate(() => accountSocial(accountId, editingId ? "editComment" : "createComment", editingId ?? chapterId, { content: text, parentId }));
+    if (!result) return;
+    if (result.ok) { setContent(""); setError(""); onSaved(); }
+    else {
+      setError(result.error);
+      // Never replay an uncertain POST. Reconcile the list, require explicit reload.
+      if (result.status === 503) { setUncertain(true); window.dispatchEvent(new CustomEvent("novely-comments-refresh", { detail: chapterId })); }
+    }
   }
-  return (
-    <section id="chapter-discussion" className="reader-panel reader-discussion" aria-labelledby="discussion-heading">
-      <div className="reader-reaction-section">
-        <span className="reader-eyebrow">{t("GẤP LẠI MỘT TRANG SÁCH")}</span>
-        <h2>{t("Bạn thấy chương này thế nào?")}</h2>
-        <div className="reader-reactions">{REACTIONS.map(({ id, label, icon: Icon, emoji }) => (
-          <button type="button" key={id} disabled={!ready} aria-pressed={reaction === id} onClick={() => setReaction(reaction === id ? null : id)} className={`reader-button ${reaction === id ? "is-selected" : ""}`}>
-            {Icon ? <Icon size={18} /> : <span aria-hidden="true">{emoji}</span>}{t(label)}
-          </button>
-        ))}</div>
-        <p className="reader-caption" aria-live="polite">{reaction ? t("Đã lưu cảm xúc của bạn trên thiết bị này.") : t("Chọn một cảm xúc dành cho chương truyện.")}</p>
+  return <form className="reader-comment-form" onSubmit={submit}>
+    <p className="reader-comment-account"><UserRound size={17} />{name}</p>
+    <textarea aria-label={t(editingId ? "Sửa bình luận" : parentId ? "Nội dung phản hồi" : "Nội dung bình luận")} rows={3} value={content} disabled={pending || uncertain} onChange={e => setContent(e.target.value)} />
+    <div className="reader-comment-footer"><span className="reader-caption">{[...content.trim()].length}/1500</span>
+      <button type="submit" className="reader-button reader-button-primary" disabled={pending || uncertain}><Send size={17} />{t(editingId ? "Lưu bình luận" : parentId ? "Gửi phản hồi" : "Gửi bình luận")}</button>
+      {onCancel && <button type="button" className="reader-button" onClick={onCancel}>{t("Hủy")}</button>}
+    </div>
+    {error && <p role="status" className="reader-caption">{t(error)}</p>}
+  </form>;
+}
+function CommentList({ chapterId, user, changed, parentId = null }) {
+  const { t } = useI18n();
+  const [page, setPage] = useState(1), [data, setData] = useState(null), [error, setError] = useState(""), [reload, setReload] = useState(0);
+  const { read } = useSocialScope(user?.id ?? null, `${chapterId}:${parentId}:${page}:${reload}`);
+  useEffect(() => {
+    const refresh = event => { if (event.detail === chapterId) setReload(v => v + 1); };
+    window.addEventListener("novely-comments-refresh", refresh);
+    return () => window.removeEventListener("novely-comments-refresh", refresh);
+  }, [chapterId]);
+  useEffect(() => {
+    read(() => readSocial("comments", chapterId, { page, parentId })).then(result => {
+      if (!result) return;
+      if (result.ok) { setData(result.data); setError(""); } else setError(result.error);
+    });
+  }, [read, chapterId, page, parentId]);
+  return <div className="reader-comments" data-comment-parent={parentId ?? "root"}>
+    {error && <p role="status">{t(error)}</p>}
+    {!data && !error && <p className="reader-caption">{t("Đang tải…")}</p>}
+    {data?.data.map(item => <Comment key={item.id} item={item} chapterId={chapterId} user={user} changed={changed} />)}
+    {data?.data.length === 0 && <p className="reader-caption">{t("Chưa có bình luận.")}</p>}
+    {data && data.meta.totalPages > 1 && <div className="reader-comment-footer">
+      <button type="button" className="reader-button" disabled={page <= 1} onClick={() => { setData(null); setPage(page - 1); }}>{t("Trang trước")}</button>
+      <span>{page}/{data.meta.totalPages}</span><button type="button" className="reader-button" disabled={page >= data.meta.totalPages} onClick={() => { setData(null); setPage(page + 1); }}>{t("Trang sau")}</button>
+    </div>}
+  </div>;
+}
+function Comment({ item, chapterId, user, changed }) {
+  const { t, locale } = useI18n();
+  const [reply, setReply] = useState(false), [edit, setEdit] = useState(false), [expanded, setExpanded] = useState(false), [error, setError] = useState("");
+  const { mutate, pending } = useSocialScope(user?.id ?? null, item.id);
+  const own = user && item.author?.id === user.id;
+  async function remove() {
+    const result = await mutate(() => accountSocial(user.id, "deleteComment", item.id));
+    if (!result) return;
+    if (result.ok) changed(); else { setError(result.error); if (result.status === 503) window.dispatchEvent(new CustomEvent("novely-comments-refresh", { detail: chapterId })); }
+  }
+  return <article className="reader-comment" data-comment-id={item.id}>
+    {item.deleted ? <p className="reader-caption">{t("Bình luận đã xóa.")}</p> : <>
+      <strong>{item.author?.username}</strong><time dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleString(locale === "en" ? "en-US" : "vi-VN")}</time>
+      {edit ? <CommentForm chapterId={chapterId} accountId={user.id} name={user.username} initial={item.content} editingId={item.id} onSaved={() => { setEdit(false); changed(); }} onCancel={() => setEdit(false)} /> : <p>{item.content}</p>}
+      <div className="reader-comment-footer">
+        {user && item.parentId == null && <button type="button" className="reader-button" onClick={() => setReply(!reply)}>{t("Trả lời")}</button>}
+        {own && <button type="button" className="reader-button" disabled={pending} onClick={() => setEdit(!edit)}>{t("Sửa bình luận")}</button>}
+        {(own || user?.role === "admin") && <button type="button" aria-label={t("Xóa bình luận")} className="reader-button" disabled={pending} onClick={remove}><Trash2 size={15} />{t("Xóa")}</button>}
       </div>
-      <div className="reader-section-heading"><h2 id="discussion-heading"><MessageCircle size={21} /> {t("Bình luận")}</h2><span className="reader-count">{comments.length}</span></div>
-      <p className="reader-caption">{t("Bản demo: bình luận và cảm xúc chỉ lưu trên trình duyệt này, chưa chia sẻ với người đọc khác.")}</p>
-      {account ? <form className="reader-comment-form" onSubmit={submit}>
-        <p className="reader-comment-account"><UserRound size={17} /><span>{t("Bình luận với tài khoản")} <strong>{account.name}</strong></span></p>
-        <label>{t("Cảm nghĩ của bạn")}<textarea name="comment" required maxLength={1500} rows={3} placeholder={t("Chia sẻ đôi điều về chương này…")} /></label>
-        {error && <p role="alert">{t(error)}</p>}
-        <div className="reader-comment-footer"><span className="reader-caption">{t("Tối đa 1.500 ký tự")}</span><button type="submit" className="reader-button reader-button-primary" disabled={!ready}><Send size={16} /> {t("Gửi bình luận")}</button></div>
-      </form> : <div className="reader-comment-login">
-        <p className="reader-caption">{t("Đăng nhập để chia sẻ cảm nghĩ của bạn.")}</p>
-        <button type="button" className="reader-button reader-button-primary" disabled={!ready || !sessionReady} onClick={signIn}><LogIn size={17} /> {t("Đăng nhập để bình luận")}</button>
-      </div>}
-      <p className="reader-caption" role="status">{t(notice)}</p>
-      <div className="reader-comments">
-        {!comments.length && <p className="reader-empty">{t("Chưa có bình luận trên thiết bị này. Hãy để lại cảm nghĩ đầu tiên.")}</p>}
-        {comments.map((comment) => <article key={comment.id} className="reader-comment">
-          <div className="reader-section-heading"><div><strong>{comment.name}</strong><time dateTime={comment.date}>{new Intl.DateTimeFormat(locale === "vi" ? "vi-VN" : "en-US", { dateStyle: "short", timeStyle: "short" }).format(new Date(comment.date))}</time></div><button type="button" className="reader-icon-button" aria-label={t("Xóa bình luận của {0}", [comment.name])} onClick={() => { setComments((current) => current.filter((item) => item.id !== comment.id)); setNotice(t("Đã xóa bình luận.")); }}><Trash2 size={16} /></button></div>
-          <p>{comment.text}</p>
-        </article>)}
-      </div>
-    </section>
-  );
+    </>}
+    {error && <p role="status">{t(error)}</p>}
+    {reply && !item.deleted && <CommentForm chapterId={chapterId} accountId={user.id} name={user.username} parentId={item.id} onSaved={() => { setReply(false); setExpanded(true); changed(); }} onCancel={() => setReply(false)} />}
+    {/* Count is active direct replies only. A zero can still have tombstones
+        leading to deeper legacy replies, so every node remains expandable. */}
+    <button type="button" className="reader-button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{t("Phản hồi")} ({item.replyCount})</button>
+    {expanded && <CommentList chapterId={chapterId} parentId={item.id} user={user} changed={changed} />}
+  </article>;
 }

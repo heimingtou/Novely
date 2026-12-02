@@ -11,7 +11,7 @@ const novelSchema = z.object({
   title: z.string().trim().min(1, "Vui lòng nhập tiêu đề truyện.").max(120, "Tiêu đề truyện tối đa 120 ký tự."),
   description: z.string().trim().min(1, "Vui lòng nhập phần giới thiệu truyện.").max(3000, "Giới thiệu tối đa 3.000 ký tự."),
   status: z.enum(["ongoing", "completed"]).default("ongoing"),
-  genreIds: z.array(z.coerce.number().int().positive()).min(1, "Vui lòng chọn ít nhất một thể loại.").max(10, "Chọn tối đa 10 thể loại."),
+  genreIds: z.array(z.coerce.number({error:"Thể loại không hợp lệ."}).int({error:"Thể loại không hợp lệ."}).positive({error:"Thể loại không hợp lệ."})).min(1, "Vui lòng chọn ít nhất một thể loại.").max(10, "Chọn tối đa 10 thể loại."),
 });
 
 const chapterSchema = z.object({
@@ -21,16 +21,23 @@ const chapterSchema = z.object({
 
 function failure(error, scope) {
   if (error instanceof ApiError) return { error: error.message };
-  console.error(`[writer] ${scope}`, error);
+  console.error(`[writer] ${scope} failed`);
   return { error: "Không thể lưu lúc này, vui lòng thử lại." };
 }
 
-const optionalId = (value) => (value ? Number(value) : null);
+const optionalId = (value) => {
+  if (value === null || value === undefined || value === "") return null;
+  if (!/^\d+$/.test(String(value)) || !Number.isSafeInteger(Number(value)) || Number(value) <= 0 || Number(value) > 2147483647) {
+    throw new ApiError(400, "BAD_ID", "ID không hợp lệ.");
+  }
+  return Number(value);
+};
 
 function revalidateWriter() {
   revalidatePath("/Writer", "layout");
   revalidatePath("/"); // trang chủ, danh sách, chi tiết truyện công khai
   revalidatePath("/novels/[id]", "page");
+  revalidatePath("/novels/[id]/chapters/[chapterNumber]", "page");
 }
 
 export async function saveNovelAction(_prevState, formData) {
@@ -43,6 +50,7 @@ export async function saveNovelAction(_prevState, formData) {
       genreIds: formData.getAll("genre"),
     });
     if (!parsed.success) return { error: parsed.error.issues[0].message };
+    if (new Set(parsed.data.genreIds).size !== parsed.data.genreIds.length) return { error: "Thể loại không hợp lệ." };
     const cover = formData.get("cover");
     const coverFile = isUploadedFile(cover) ? cover : null;
     const novelId = optionalId(formData.get("novelId"));

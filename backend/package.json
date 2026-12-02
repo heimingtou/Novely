@@ -9,8 +9,15 @@
     "npm": ">=10"
   },
   "scripts": {
+    "test:novels": "node --test --test-concurrency=1 novel-tests/*.test.js",
+    "test:auth": "node --test --test-concurrency=1 auth-tests/*.test.js",
+    "test:user-read": "node --test user-tests/user-profile-read.test.js",
+    "test:user-write": "node --test user-tests/user-profile-write.test.js",
+    "test:integration-prep": "node --test --test-concurrency=1 integration-prep-tests/*.test.js",
+    "test:staging-prep": "node --test staging-prep-tests/*.test.js",
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
+    "build": "npm run db:production:generate",
     "test": "node --test tests/*.test.js",
     "test:db": "node --test --test-concurrency=1 integration/*.test.js",
     "test:db:prisma": "node --test integration/prisma.test.js",
@@ -24,15 +31,20 @@
     "db:transition:apply": "node scripts/migrate-restore.js --apply",
     "db:transition:validate": "node scripts/prisma-transition.js validate",
     "db:transition:generate": "node scripts/prisma-transition.js generate",
+    "db:production:validate": "prisma validate --config prisma.production.config.mjs",
+    "db:production:generate": "prisma generate --config prisma.production.config.mjs",
     "test:transition": "node --test --test-concurrency=1 transition-tests/*.test.js",
     "test:permissions": "node --test transition-tests/permissions.test.js"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
+    "bcryptjs": "3.0.3",
     "cors": "^2.8.6",
     "express": "^5.3.0",
-    "pg": "8.23.1"
+    "jose": "6.2.18",
+    "pg": "8.23.1",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "prisma": "7.10.1"

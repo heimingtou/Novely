@@ -1,0 +1,486 @@
+[
+  {
+    "tablename": "bookshelves",
+    "policyname": "be05_delete",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "DELETE",
+    "qual": "(user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer)",
+    "with_check": null
+  },
+  {
+    "tablename": "bookshelves",
+    "policyname": "be05_insert",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "((user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) AND (EXISTS ( SELECT\n   FROM novels n\n  WHERE ((n.novel_id = bookshelves.novel_id) AND n.published))))"
+  },
+  {
+    "tablename": "bookshelves",
+    "policyname": "be05_read",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "SELECT",
+    "qual": "(user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer)",
+    "with_check": null
+  },
+  {
+    "tablename": "bookshelves",
+    "policyname": "be05_update",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "UPDATE",
+    "qual": "(user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer)",
+    "with_check": "((user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) AND (EXISTS ( SELECT\n   FROM novels n\n  WHERE ((n.novel_id = bookshelves.novel_id) AND n.published))))"
+  },
+  {
+    "tablename": "chapter_contents",
+    "policyname": "be04_contents_insert",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "((pg_trigger_depth() > 0) AND (EXISTS ( SELECT\n   FROM (chapters c\n     JOIN novels n USING (novel_id))\n  WHERE ((c.chapter_id = chapter_contents.chapter_id) AND ((n.author_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) OR (EXISTS ( SELECT\n           FROM users u\n          WHERE ((u.user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) AND ((u.role)::text = 'admin'::text)))))))))"
+  },
+  {
+    "tablename": "chapter_contents",
+    "policyname": "be04_contents_read",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "SELECT",
+    "qual": "true",
+    "with_check": null
+  },
+  {
+    "tablename": "chapter_contents",
+    "policyname": "be04_contents_update",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "UPDATE",
+    "qual": "((pg_trigger_depth() > 0) AND (EXISTS ( SELECT\n   FROM (chapters c\n     JOIN novels n USING (novel_id))\n  WHERE ((c.chapter_id = chapter_contents.chapter_id) AND ((n.author_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) OR (EXISTS ( SELECT\n           FROM users u\n          WHERE ((u.user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) AND ((u.role)::text = 'admin'::text)))))))))",
+    "with_check": null
+  },
+  {
+    "tablename": "chapter_contents",
+    "policyname": "be04_descendant_delete",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "DELETE",
+    "qual": "(EXISTS ( SELECT\n   FROM (chapters c\n     JOIN novels n USING (novel_id))\n  WHERE ((c.chapter_id = chapter_contents.chapter_id) AND ((n.author_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) OR (EXISTS ( SELECT\n           FROM users u\n          WHERE ((u.user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) AND ((u.role)::text = 'admin'::text))))))))",
+    "with_check": null
+  },
+  {
+    "tablename": "chapter_likes",
+    "policyname": "be04_chapter_likes_read",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "SELECT",
+    "qual": "true",
+    "with_check": null
+  },
+  {
+    "tablename": "chapter_likes",
+    "policyname": "be04_descendant_delete",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "DELETE",
+    "qual": "(EXISTS ( SELECT\n   FROM (chapters c\n     JOIN novels n USING (novel_id))\n  WHERE ((c.chapter_id = chapter_likes.chapter_id) AND ((n.author_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) OR (EXISTS ( SELECT\n           FROM users u\n          WHERE ((u.user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) AND ((u.role)::text = 'admin'::text))))))))",
+    "with_check": null
+  },
+  {
+    "tablename": "chapters",
+    "policyname": "be04_chapters_delete",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "DELETE",
+    "qual": "(EXISTS ( SELECT\n   FROM novels n\n  WHERE ((n.novel_id = chapters.novel_id) AND ((n.author_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) OR (EXISTS ( SELECT\n           FROM users u\n          WHERE ((u.user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) AND ((u.role)::text = 'admin'::text))))))))",
+    "with_check": null
+  },
+  {
+    "tablename": "chapters",
+    "policyname": "be04_chapters_insert",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "((count_view = 0) AND (count_like = 0) AND (count_comment = 0) AND (EXISTS ( SELECT\n   FROM novels n\n  WHERE ((n.novel_id = chapters.novel_id) AND ((n.author_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) OR (EXISTS ( SELECT\n           FROM users u\n          WHERE ((u.user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) AND ((u.role)::text = 'admin'::text)))))))))"
+  },
+  {
+    "tablename": "chapters",
+    "policyname": "be04_chapters_update",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "UPDATE",
+    "qual": "(EXISTS ( SELECT\n   FROM novels n\n  WHERE ((n.novel_id = chapters.novel_id) AND ((n.author_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) OR (EXISTS ( SELECT\n           FROM users u\n          WHERE ((u.user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) AND ((u.role)::text = 'admin'::text))))))))",
+    "with_check": "((pg_trigger_depth() > 0) OR ((count_like = ( SELECT c.count_like\n   FROM chapters c\n  WHERE (c.chapter_id = chapters.chapter_id))) AND (count_comment = ( SELECT c.count_comment\n   FROM chapters c\n  WHERE (c.chapter_id = chapters.chapter_id)))))"
+  },
+  {
+    "tablename": "chapters",
+    "policyname": "be04_read",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "SELECT",
+    "qual": "true",
+    "with_check": null
+  },
+  {
+    "tablename": "comments",
+    "policyname": "be04_descendant_delete",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "DELETE",
+    "qual": "(EXISTS ( SELECT\n   FROM (chapters c\n     JOIN novels n USING (novel_id))\n  WHERE ((c.chapter_id = comments.chapter_id) AND ((n.author_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) OR (EXISTS ( SELECT\n           FROM users u\n          WHERE ((u.user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) AND ((u.role)::text = 'admin'::text))))))))",
+    "with_check": null
+  },
+  {
+    "tablename": "comments",
+    "policyname": "be04_read",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "SELECT",
+    "qual": "true",
+    "with_check": null
+  },
+  {
+    "tablename": "follows",
+    "policyname": "novely_auth_staging_follows_delete",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "DELETE",
+    "qual": "(follower_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer)",
+    "with_check": null
+  },
+  {
+    "tablename": "follows",
+    "policyname": "novely_auth_staging_follows_insert",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "(follower_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer)"
+  },
+  {
+    "tablename": "follows",
+    "policyname": "novely_auth_staging_follows_read",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "SELECT",
+    "qual": "true",
+    "with_check": null
+  },
+  {
+    "tablename": "genres",
+    "policyname": "be04_read",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "SELECT",
+    "qual": "true",
+    "with_check": null
+  },
+  {
+    "tablename": "interact_novel",
+    "policyname": "be04_descendant_delete",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "DELETE",
+    "qual": "(EXISTS ( SELECT\n   FROM novels n\n  WHERE ((n.novel_id = interact_novel.novel_id) AND ((n.author_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) OR (EXISTS ( SELECT\n           FROM users u\n          WHERE ((u.user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) AND ((u.role)::text = 'admin'::text))))))))",
+    "with_check": null
+  },
+  {
+    "tablename": "interact_novel",
+    "policyname": "be04_read",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "SELECT",
+    "qual": "true",
+    "with_check": null
+  },
+  {
+    "tablename": "interact_novel_day",
+    "policyname": "be04_descendant_delete",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "DELETE",
+    "qual": "(EXISTS ( SELECT\n   FROM novels n\n  WHERE ((n.novel_id = interact_novel_day.novel_id) AND ((n.author_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) OR (EXISTS ( SELECT\n           FROM users u\n          WHERE ((u.user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) AND ((u.role)::text = 'admin'::text))))))))",
+    "with_check": null
+  },
+  {
+    "tablename": "interact_novel_day",
+    "policyname": "be04_read",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "SELECT",
+    "qual": "true",
+    "with_check": null
+  },
+  {
+    "tablename": "novel_genres",
+    "policyname": "be04_genres_delete",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "DELETE",
+    "qual": "(EXISTS ( SELECT\n   FROM novels n\n  WHERE ((n.novel_id = novel_genres.novel_id) AND ((n.author_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) OR (EXISTS ( SELECT\n           FROM users u\n          WHERE ((u.user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) AND ((u.role)::text = 'admin'::text))))))))",
+    "with_check": null
+  },
+  {
+    "tablename": "novel_genres",
+    "policyname": "be04_genres_insert",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "(EXISTS ( SELECT\n   FROM novels n\n  WHERE ((n.novel_id = novel_genres.novel_id) AND ((n.author_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) OR (EXISTS ( SELECT\n           FROM users u\n          WHERE ((u.user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) AND ((u.role)::text = 'admin'::text))))))))"
+  },
+  {
+    "tablename": "novel_genres",
+    "policyname": "be04_read",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "SELECT",
+    "qual": "true",
+    "with_check": null
+  },
+  {
+    "tablename": "novel_likes",
+    "policyname": "be04_descendant_delete",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "DELETE",
+    "qual": "(EXISTS ( SELECT\n   FROM novels n\n  WHERE ((n.novel_id = novel_likes.novel_id) AND ((n.author_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) OR (EXISTS ( SELECT\n           FROM users u\n          WHERE ((u.user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) AND ((u.role)::text = 'admin'::text))))))))",
+    "with_check": null
+  },
+  {
+    "tablename": "novel_likes",
+    "policyname": "be04_novel_likes_read",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "SELECT",
+    "qual": "true",
+    "with_check": null
+  },
+  {
+    "tablename": "novels",
+    "policyname": "be04_novels_delete",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "DELETE",
+    "qual": "((author_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) OR (EXISTS ( SELECT\n   FROM users u\n  WHERE ((u.user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) AND ((u.role)::text = 'admin'::text)))))",
+    "with_check": null
+  },
+  {
+    "tablename": "novels",
+    "policyname": "be04_novels_update",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "UPDATE",
+    "qual": "((author_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) OR (EXISTS ( SELECT\n   FROM users u\n  WHERE ((u.user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) AND ((u.role)::text = 'admin'::text)))))",
+    "with_check": "((author_id = ( SELECT n.author_id\n   FROM novels n\n  WHERE (n.novel_id = novels.novel_id))) AND ((pg_trigger_depth() > 0) OR (count_like = ( SELECT n.count_like\n   FROM novels n\n  WHERE (n.novel_id = novels.novel_id)))))"
+  },
+  {
+    "tablename": "novels",
+    "policyname": "novely_auth_staging_novels_read",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "SELECT",
+    "qual": "true",
+    "with_check": null
+  },
+  {
+    "tablename": "profiles",
+    "policyname": "novely_auth_staging_profiles_insert",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "(user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer)"
+  },
+  {
+    "tablename": "profiles",
+    "policyname": "novely_auth_staging_profiles_read",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "SELECT",
+    "qual": "true",
+    "with_check": null
+  },
+  {
+    "tablename": "profiles",
+    "policyname": "novely_auth_staging_profiles_update",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "UPDATE",
+    "qual": "(user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer)",
+    "with_check": "(user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer)"
+  },
+  {
+    "tablename": "reading_progress",
+    "policyname": "be05_delete",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "DELETE",
+    "qual": "(user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer)",
+    "with_check": null
+  },
+  {
+    "tablename": "reading_progress",
+    "policyname": "be05_insert",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "((user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) AND (EXISTS ( SELECT\n   FROM novels n\n  WHERE ((n.novel_id = reading_progress.novel_id) AND n.published))) AND ((chapter_id IS NULL) OR (EXISTS ( SELECT\n   FROM chapters c\n  WHERE ((c.chapter_id = reading_progress.chapter_id) AND (c.novel_id = reading_progress.novel_id) AND ((c.status)::text = 'published'::text))))))"
+  },
+  {
+    "tablename": "reading_progress",
+    "policyname": "be05_read",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "SELECT",
+    "qual": "(user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer)",
+    "with_check": null
+  },
+  {
+    "tablename": "reading_progress",
+    "policyname": "be05_update",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "UPDATE",
+    "qual": "(user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer)",
+    "with_check": "((user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) AND (EXISTS ( SELECT\n   FROM novels n\n  WHERE ((n.novel_id = reading_progress.novel_id) AND n.published))) AND ((chapter_id IS NULL) OR (EXISTS ( SELECT\n   FROM chapters c\n  WHERE ((c.chapter_id = reading_progress.chapter_id) AND (c.novel_id = reading_progress.novel_id) AND ((c.status)::text = 'published'::text))))))"
+  },
+  {
+    "tablename": "reviews",
+    "policyname": "be04_descendant_delete",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "DELETE",
+    "qual": "(EXISTS ( SELECT\n   FROM novels n\n  WHERE ((n.novel_id = reviews.novel_id) AND ((n.author_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) OR (EXISTS ( SELECT\n           FROM users u\n          WHERE ((u.user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) AND ((u.role)::text = 'admin'::text))))))))",
+    "with_check": null
+  },
+  {
+    "tablename": "reviews",
+    "policyname": "novely_auth_staging_reviews_read",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "SELECT",
+    "qual": "true",
+    "with_check": null
+  },
+  {
+    "tablename": "users",
+    "policyname": "novely_auth_staging_users_read",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "SELECT",
+    "qual": "true",
+    "with_check": null
+  },
+  {
+    "tablename": "users",
+    "policyname": "novely_auth_staging_users_register",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "(((role)::text = 'reader'::text) AND (level = 1) AND (email_verified = false) AND (count_following = 0) AND (count_follower = 0))"
+  },
+  {
+    "tablename": "users",
+    "policyname": "novely_auth_staging_users_update",
+    "permissive": "PERMISSIVE",
+    "roles": [
+      "novely_auth_staging"
+    ],
+    "cmd": "UPDATE",
+    "qual": "((user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) OR (pg_trigger_depth() > 0))",
+    "with_check": "((pg_trigger_depth() > 0) OR ((user_id = (NULLIF(current_setting('novely.actor_id'::text, true), ''::text))::integer) AND (count_following = ( SELECT u.count_following\n   FROM users u\n  WHERE (u.user_id = users.user_id))) AND (count_follower = ( SELECT u.count_follower\n   FROM users u\n  WHERE (u.user_id = users.user_id)))))"
+  }
+]

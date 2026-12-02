@@ -1,0 +1,49 @@
+# Owner-approved Production runtime verified; first Render deployment ingress closed.
+# Repository root is intentional: admission verifies database/proposals SQL bytes.
+services:
+  - type: web
+    name: novely-express
+    runtime: node
+    plan: free
+    region: singapore
+    branch: integration/backend-be01-be06
+    autoDeployTrigger: "off"
+    buildCommand: npm ci --prefix backend --include=dev && npm run build --prefix backend && npm prune --prefix backend --omit=dev
+    startCommand: npm start --prefix backend
+    healthCheckPath: /api/v1/health/ready
+    maxShutdownDelaySeconds: 20
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_PROFILE
+        value: supabase-social-production
+      - key: PRODUCTION_BUSINESS_INGRESS
+        value: closed
+      - key: SUPABASE_PROJECT_REF
+        value: sctbtzvlzrhrhqveceln
+      - key: SUPABASE_DB_HOST
+        value: aws-0-ap-southeast-2.pooler.supabase.com
+      - key: SUPABASE_DB_ROLE
+        value: novely_runtime_prod
+      - key: DATABASE_CA_FILE
+        value: /etc/secrets/prod-ca-2021.crt
+      - key: DATABASE_URL
+        sync: false
+      - key: CORS_ORIGINS
+        value: https://novely-two.vercel.app
+      - key: AUTH_SECRET
+        sync: false
+      - key: SUPABASE_STORAGE_PROJECT_REF
+        value: sctbtzvlzrhrhqveceln
+      - key: SUPABASE_STORAGE_URL
+        value: https://sctbtzvlzrhrhqveceln.supabase.co
+      - key: SUPABASE_STORAGE_SECRET_KEY
+        sync: false
+      - key: SUPABASE_COVER_STORAGE_PROJECT_REF
+        value: sctbtzvlzrhrhqveceln
+      - key: SUPABASE_COVER_STORAGE_URL
+        value: https://sctbtzvlzrhrhqveceln.supabase.co
+      - key: SUPABASE_COVER_STORAGE_SECRET_KEY
+        sync: false
