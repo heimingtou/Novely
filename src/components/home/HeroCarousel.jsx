@@ -31,37 +31,48 @@ export default function HeroCarousel({ slides, locale }) {
 
   return (
     <section className="home-hero" aria-roledescription="carousel" aria-label={isEnglish ? "Featured stories" : "Truyện nổi bật"}>
-      <div className="home-hero__slides">
+      <div className="home-hero__slides ">
+          
         {slides.map((item, index) => (
           <div
-            className={`home-hero__slide${index === activeIndex ? " is-active" : ""}`}
+            className={`home-hero__slide home-hero__slide--torn${index === activeIndex ? " is-active" : ""}`}
             key={item.id}
             aria-hidden={index !== activeIndex}
           >
+           <div className="home-hero__torn-frame">
             <Image
               className="home-hero__image"
               src={item.image}
               alt={item.title}
               fill
-              sizes="100vw"
+              sizes="(max-width: 760px) 62vw, (max-width: 1100px) 34vw, 420px"
               fetchPriority={index === 0 ? "high" : "auto"}
             />
+            </div>
           </div>
         ))}
       </div>
 
-      <div className="home-hero__shade" />
+      <div className="home-hero__shade" aria-hidden="true" />
       <div className="home-hero__content" key={slide.id}>
-        <span className="home-hero__eyebrow">{isEnglish ? "FEATURED STORY" : "TRUYỆN ĐỀ CỬ"}</span>
+        <span className="home-hero__eyebrow">{isEnglish ? "A STORY TO GET LOST IN" : "MỘT THẾ GIỚI ĐANG CHỜ BẠN"}</span>
         <h1 className="home-hero__title">{slide.title}</h1>
         {slide.description && (
           <p className="home-hero__description">{slide.description}</p>
         )}
-        <p className="home-hero__meta flex flex-col gap-1 "><span className="w-fit h-fit  p-1 rounded-2xl">{slide.genres}</span><span className="flex flex-row items-center gap-1"><HeartIcon/> {slide.likes} </span> </p>
-        <Link className="home-hero__link" href={slide.href ?? `/novels/${slide.id}`}>
-          {isEnglish ? "Read story" : "Đọc truyện"}
-          <ChevronRight size={18} aria-hidden="true" />
-        </Link>
+        <div className="home-hero__meta">
+          {slide.genres && <span className="home-hero__genre">{slide.genres}</span>}
+          <span className="home-hero__likes"><HeartIcon size={16} aria-hidden="true" />{slide.likes}</span>
+        </div>
+        <div className="home-hero__actions">
+          <Link className="home-hero__link" href={slide.href ?? `/novels/${slide.id}`}>
+            {isEnglish ? "Start reading" : "Bắt đầu đọc"}
+            <ChevronRight size={18} aria-hidden="true" />
+          </Link>
+          {/* <Link className="home-hero__secondary" href="/search">
+            {isEnglish ? "Explore the library" : "Khám phá thư viện"}
+          </Link> */}
+        </div>
       </div>
 
       {slides.length > 1 && (

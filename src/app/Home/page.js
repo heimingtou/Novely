@@ -10,15 +10,15 @@ export default async function Homepage(){
     const { t, locale } = await getServerI18n();
     const sections = await getHomeSections();
 
-    // Ảnh nền ngang của carousel vẫn dùng ảnh có sẵn; nội dung lấy từ truyện thịnh hành.
-    const featuredStories = sections[0].items.slice(0, 5).map((novel, index) => ({
+    // Dùng ảnh bìa dọc của truyện để tạo điểm nhấn như bìa sách trong hero.
+    const featuredStories = sections[0].items.slice(0, 5).map((novel) => ({
         id: novel.id,
         title: novel.title,
         description: novel.description,
         likes: novel.hearts,
         genres: novel.genres,
         href: `/novels/${novel.id}`,
-        image: `/CardStorys${index + 1}.jpg`,
+        image: novel.coverImage || "/CardStory.jpg",
     }));
 
     return(

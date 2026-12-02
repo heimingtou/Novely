@@ -50,7 +50,7 @@ export default function Chatbot() {
                   className={`chatbot-message chatbot-message-${item.role}`}
                   key={item.id}
                 >
-                  {item.role === "ai" && <Image  src={chatbot} width={30} height={30} unoptimized className="object-cover rounded"/>}
+                  {item.role === "ai" && <Image  src={chatbot} alt="chatbot" width={30} height={30} unoptimized className="object-cover rounded"/>}
                   {item.role === "ai" ? (
                     <div className="chatbot-message-content">
                       <p>{item.content}</p>
@@ -75,7 +75,7 @@ export default function Chatbot() {
               ))}
               {isThinking && (
                 <div className="chatbot-message chatbot-message-ai chatbot-thinking" role="status">
-                  <Image  src={chatbot} width={50} height={50} unoptimized className="object-cover rounded"/>
+                  <Image  src={chatbot} width={50}  alt="chatbot" height={50} unoptimized className="object-cover rounded"/>
                   <p><span className="chatbot-thinking-dots"><i /><i /><i /></span> Novely đang soạn câu trả lời...</p>
                 </div>
               )}
@@ -100,7 +100,7 @@ export default function Chatbot() {
           aria-expanded={isOpen}
           onClick={() => setIsOpen(true)}
         >
-          <Image  src={chatbot} width={80} height={80} unoptimized className="object-cover rounded"/>
+          <Image  src={chatbot} alt="chatbot" width={80} height={80} unoptimized className="object-cover rounded"/>
         </button>
       )}
     </aside>

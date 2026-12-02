@@ -19,6 +19,9 @@
   --input-bg: #ffffff;
   --input-border: #d1d5db;
   --input-focus: var(--primary);
+  --HeroCarouse: #F7F4EF;
+  --shade1:rgba(189, 3, 3, 0.1);
+  --shade2:#412b2b;
 }
 
 h1 {
@@ -48,6 +51,9 @@ h1 {
 
 :root.dark {
   color-scheme: dark;
+  --shade1:#eeebeb17;
+  --shade2:#f7ffddb8;
+   --HeroCarouse: #412b2b;
   --background: #0f172a;
   --foreground: #f8fafc;
   --primary: #FF5454;
