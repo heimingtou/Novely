@@ -18,8 +18,9 @@ export function createNovelsService({ repository, now = () => Date.now() }) {
         novel: { novel_id:parent.novel_id,title:parent.title,slug:parent.slug } };
     },
     async list(input) {
-      const { items, total } = await repository.list(input);
-      return { data: items.map(publicNovel), meta: { page: input.page, limit: input.limit, total, totalPages: Math.ceil(total / input.limit) } };
+      const { items, total, authors } = await repository.list(input);
+      return { data: items.map(publicNovel), meta: { page: input.page, limit: input.limit, total, totalPages: Math.ceil(total / input.limit),
+        ...(authors ? { authors } : {}) } };
     },
     async detail(idOrSlug) {
       const item = await novel(idOrSlug);

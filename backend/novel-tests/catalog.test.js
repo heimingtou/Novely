@@ -51,6 +51,19 @@ test("BE04.2 Public Catalog — isolated transition PG, restricted LOGIN",{timeo
       assert.deepEqual((await request("novels?sort=title")).body.data.filter(x=>x.title==="Cùng tên").map(x=>x.novel_id),[b.id,c.id]);
       assert.equal((await request("novels?sort=not-valid")).body.data[0].novel_id,a.id);
     });
+    await t.test("main search: unaccented slug OR title and bounded author fallback preserve draft privacy",async()=>{
+      const slug = await request("novels?q=kiem&slugQuery=kiem");
+      assert.equal(slug.status,200);assert.deepEqual(slug.body.data.map(n=>n.novel_id),[a.id]);
+      const authors = await request("novels?authorQuery=catalog-author&limit=2");
+      assert.equal(authors.status,200);assert.equal(authors.body.meta.total,4);
+      assert.deepEqual(authors.body.meta.authors,[{user_id:actor.id,username:actor.username}]);
+      assert.ok(authors.body.data.every(n=>n.novel_id!==draft.id));
+      assert.doesNotMatch(JSON.stringify(authors.body),/password|email|phone|birthday/);
+      assert.equal((await request("novels?authorQuery=missing-author")).body.meta.total,0);
+      for (const suffix of ["slugQuery=bad%25", "authorQuery=bad%27", "slugQuery="+"x".repeat(101), "authorQuery=catalog&authorQuery=author"]) {
+        assert.equal((await request("novels?"+suffix)).status,400,suffix);
+      }
+    });
     await t.test("detail ratings/summaries, null dates/statistics and presenter compatibility",async()=>{
       const got=(await request("catalog/novels/"+a.slug)).body.data;assert.equal(got.rating,3.5);assert.equal(got.reviewCount,2);assert.equal(got.views,"12K");assert.equal(got.chapters.length,1);assert.equal(got.chapters[0].title,"Tiêu đề");
       const missing=(await request("catalog/novels/"+d.id)).body.data;assert.equal(missing.views,"0");assert.equal(missing.rating,null);assert.equal(missing.coverImage,"/CardStory.jpg");

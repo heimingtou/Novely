@@ -12,7 +12,8 @@ const genres = (filtered = false) => `COALESCE((SELECT jsonb_agg(jsonb_build_obj
  FROM public.novel_genres ng JOIN public.genres g USING(genre_id) WHERE ng.novel_id=n.novel_id${filtered ? " AND ($2::text IS NULL OR g.slug=$2)" : ""}),'[]'::jsonb) AS genres`;
 const filter = `n.published=true AND ($1::text IS NULL OR n.status=$1)
  AND ($2::text IS NULL OR EXISTS(SELECT FROM public.novel_genres ng JOIN public.genres g USING(genre_id) WHERE ng.novel_id=n.novel_id AND g.slug=$2))
- AND ($3::text IS NULL OR n.title ILIKE '%'||$3||'%')`;
+ AND (($3::text IS NULL AND $4::text IS NULL) OR n.title ILIKE '%'||$3||'%' OR n.slug ILIKE '%'||$4||'%')
+ AND ($5::int[] IS NULL OR n.author_id=ANY($5))`;
 const orders = { latest: "n.last_chapter_at DESC NULLS LAST", newest: "n.created_at DESC NULLS LAST",
   popular: "n.count_like DESC NULLS LAST", title: "n.title ASC NULLS LAST" };
 export const summaryFields = "chapter_id,chapter_number,title,word_count,count_view,count_like,count_comment,published_at";
@@ -21,13 +22,17 @@ export function createNovelsRepository({ getClient = getPrisma, libraryPrivacy =
   return {
     async genres() { return (await getClient()).$queryRaw`SELECT genre_id,name,slug FROM public.genres ORDER BY name,genre_id`; },
     async list(input) {
-      const db = await getClient(), args = [input.status, input.genre, input.q];
+      const db = await getClient();
+      // Main's author fallback is limited to 20 public usernames; no private fields.
+      const authors = input.authorQuery ? await db.$queryRawUnsafe(`SELECT user_id,username FROM public.users
+        WHERE username ILIKE $1 ORDER BY username LIMIT 20`, '%' + input.authorQuery.split('-').filter(Boolean).join('%') + '%') : undefined;
+      const args = [input.status, input.genre, input.q, input.slugQuery ?? null, authors?.map(author => author.user_id) ?? null];
       const [items, [{ total }]] = await Promise.all([
         db.$queryRawUnsafe(`SELECT ${fields},${genres(true)} FROM public.novels n WHERE ${filter}
-          ORDER BY ${orders[input.sort] ?? orders.latest},n.novel_id ASC LIMIT $4 OFFSET $5`, ...args, input.limit, input.skip),
+          ORDER BY ${orders[input.sort] ?? orders.latest},n.novel_id ASC LIMIT $6 OFFSET $7`, ...args, input.limit, input.skip),
         db.$queryRawUnsafe(`SELECT count(*)::int AS total FROM public.novels n WHERE ${filter}`, ...args),
       ]);
-      return { items, total };
+      return { items, total, ...(authors ? { authors } : {}) };
     },
     async novel(locator) {
       const rows = await (await getClient()).$queryRawUnsafe(`SELECT ${fields},${genres()} FROM public.novels n

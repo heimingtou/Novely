@@ -81,8 +81,9 @@ export default function Navbar({ genres = [] }) {
           <div className="max-md:hidden flex flex-row gap-[3rem] items-center ml-2 mr-2">
             <Link href="/novel/2" aria-label={t("thông báo")}><BellIcon /></Link>
             {!login
-              ? <Link href={authHref} className="btn_nav">{t("Đăng nhập")}</Link>
-              : <button type="button" className="btn_nav">{t("Mua gói Vip")}</button>}
+              ? <Link href={authHref} className="btn_nav">{t("Đăng nhập")}</Link>:
+              <Link href="/Writer" className="btn_nav flex flex-row" onClick={() => setOpen(false)}><PencilSparkles /><span>{t("writer")}</span></Link>
+              }
           </div>
 
           <div className="avatar relative" ref={avatarRef} onKeyDown={(event) => {
@@ -102,7 +103,7 @@ export default function Navbar({ genres = [] }) {
                 <span className="text-sm">{user.username}</span>
                 <button type="button" className="btn-avt w-full cursor-pointer" onClick={() => { setOpen(false); router.push(`/users/${user.id}`); }}><UserPen /><span>{t("profile")}</span></button>
                 <hr className="w-full" />
-                <Link href="/Writer" className="btn-avt" onClick={() => setOpen(false)}><PencilSparkles /><span>{t("writer")}</span></Link>
+                <Link href="/Writer" className="btn-avt block md:hidden" onClick={() => setOpen(false)}><PencilSparkles /><span>{t("writer")}</span></Link>
                 <div className="block md:hidden"><button type="button" className="btn-avt"><BellIcon /><span>{t("thông báo")}</span></button></div>
                 <hr className="w-full" />
               </>}
@@ -112,8 +113,8 @@ export default function Navbar({ genres = [] }) {
               <LanguageSwitcher />
               <div className="block md:hidden">
                 {!login
-                  ? <Link href={authHref} className="btn-avt flex items-center" onClick={() => setOpen(false)}><LogIn /><span>{t("Đăng nhập")}</span></Link>
-                  : <button type="button" className="btn-avt"><ShoppingCartPlus /><span>{t("Mua gói Vip")}</span></button>}
+                  && <Link href={authHref} className="btn-avt flex items-center" onClick={() => setOpen(false)}><LogIn /><span>{t("Đăng nhập")}</span></Link>
+                 }
               </div>
               {login && <button type="button" className="btn-avt" disabled={loggingOut} onClick={async () => { setOpen(false); await logout(); router.replace("/"); }}><LogOut/><span>{t("Đăng xuất")}</span></button>}
             </div>}

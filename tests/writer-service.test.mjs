@@ -124,8 +124,31 @@ test("catalog missing/database mapping, genre lookup and stable paragraph IDs",a
  await assert.rejects(catalog.getNovelDetail("broken"),e=>e.status===503);
  assert.deepEqual((await catalog.getReaderData("synthetic",1)).chapter,{number:1,title:"First",paragraphs:[{id:"p1",text:"First paragraph"},{id:"p2",text:"Second paragraph"}]});
  assert.equal((await catalog.getGenrePage("[STAGING] NOVELY FANTASY")).genre.genre_id,5);assert.deepEqual(await catalog.getGenrePage("unknown"),{genre:null,novels:[]});
- assert.equal((await catalog.searchNovels("Synthetic"))[0].id,"synthetic");
+ assert.equal((await catalog.searchNovels("Synthetic")).items[0].id,"synthetic");
 });
+test("main search keeps accent normalization, title precedence, author fallback and empty states through Express",async()=>{
+ assert.equal(novels.toSearchSlug("Đường KIẾM Việt"),"duong-kiem-viet");
+ const book={novel_id:91,slug:"kiem-viet",title:"Kiếm Việt",genres:[]};
+ reset(url=>{
+  const query=new URL(url).searchParams;
+  assert.equal(query.get("slugQuery"),"kiem");
+  return response([book],200,{total:1});
+ });
+ const title=await catalog.searchNovels("kiem");assert.equal(title.matchedBy,"title");assert.equal(title.items[0].id,book.slug);
+ assert.equal(title.authorName,null);assert.equal(state.calls.length,1);
+ reset(url=>{
+  const query=new URL(url).searchParams;
+  return query.has("authorQuery")?response([book],200,{total:1,authors:[{user_id:7,username:"catalog_author"}]}):response([],200,{total:0});
+ });
+ const author=await catalog.searchNovels("catalog author");assert.equal(author.matchedBy,"author");assert.equal(author.authorName,"catalog_author");
+ assert.equal(new URL(state.calls[1].url).searchParams.get("authorQuery"),"catalog-author");
+ for(const call of state.calls)assert.equal(call.options.headers.Cookie,undefined);
+ reset(()=>response([],200,{total:0}));
+ assert.deepEqual(await catalog.searchNovels("missing"),{items:[],matchedBy:null,authorName:null});
+ reset(()=>response([book],200,{total:1}));assert.equal((await catalog.searchNovels("",{limit:5})).matchedBy,null);
+ assert.equal(new URL(state.calls[0].url).searchParams.get("limit"),"5");
+});
+
 test("Writer action validates IDs, preserves result and invalidates reader route",async()=>{
  reset();const form=new FormData();for(const [k,v] of Object.entries({novelId:"91",title:"Synthetic",content:"Synthetic content",intent:"draft"}))form.set(k,v);
  const result=await actions.saveChapterAction(null,form);assert.equal(result.ok,true);assert.equal(result.chapterId,901);assert.equal(result.updated,false);

@@ -2,6 +2,19 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 
+test('Production env template selects the reviewed Render origin without client secrets',()=>{
+  const source=readFileSync('.env.production.example','utf8');
+  const env=Object.fromEntries(source.split(/\r?\n/).filter(line=>line&&!line.startsWith('#')).map(line=>{
+    const i=line.indexOf('=');return [line.slice(0,i),line.slice(i+1)];
+  }));
+  assert.equal(env.NOVELY_BACKEND_URL,'https://novely-d33y.onrender.com');
+  assert.equal(env.NOVELY_BACKEND_ALLOWED_ORIGINS,env.NOVELY_BACKEND_URL);
+  assert.equal(env.NOVELY_INTEGRATION_PROFILE,'production');
+  assert.equal(env.CORS_ORIGINS,'https://novely-two.vercel.app');
+  assert.equal(env.AUTH_SECRET,'');assert.equal(env.SUPABASE_SECRET_KEY,'');
+  assert.ok(!Object.keys(env).some(key=>key.startsWith('NEXT_PUBLIC_')&&/SECRET|BACKEND|DATABASE/.test(key)));
+});
+
 test('Production BFF: explicit HTTPS allowlist, no fallback/retry, cookie/Origin privacy',async()=>{
   const saved={env:{...process.env},fetch:globalThis.fetch,timeout:AbortSignal.timeout};
   const timeouts=[];AbortSignal.timeout=ms=>{timeouts.push(ms);return saved.timeout(ms);};
@@ -14,8 +27,8 @@ test('Production BFF: explicit HTTPS allowlist, no fallback/retry, cookie/Origin
     .replace(/import \{ ApiError \}[^\n]+/,`class ApiError extends Error{constructor(status,code,message){super(message);this.status=status;this.code=code;}}`)
     .replace(/import \{ SESSION_COOKIE \}[^\n]+/,`const SESSION_COOKIE='novely_session';`);
   const {authUserRequest}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
-  // Test-only DNS name; never written to the Production config template/manifest.
-  const base='https://backend.example.invalid';
+  // Reviewed Render origin; HTTP is still fully synthetic in this test.
+  const base='https://novely-d33y.onrender.com';
   const environment={NOVELY_INTEGRATION_PROFILE:'production',NOVELY_BACKEND_URL:base,NOVELY_BACKEND_ALLOWED_ORIGINS:base,
     CORS_ORIGINS:state.origin,NEXT_PUBLIC_SUPABASE_URL:'https://sctbtzvlzrhrhqveceln.supabase.co',AUTH_SECRET:'synthetic_shared_secret_for_offline_checks'};
   const reset=()=>{process.env={...saved.env,...environment};delete process.env.NODE_TLS_REJECT_UNAUTHORIZED;};
