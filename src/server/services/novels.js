@@ -21,7 +21,21 @@ const SORTS = {
   title: { column: "title", ascending: true },
 };
 
-export async function listNovels({ from, to, status, genre, q, sort = "latest" } = {}) {
+export function toSearchSlug(value = "") {
+  return String(value)
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/[đĐ]/g, (letter) => letter === "đ" ? "d" : "D")
+    .toLocaleLowerCase("vi")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+function safeSearchText(value) {
+  return String(value ?? "").slice(0, 100).replace(/[^\p{L}\p{N}\s-]/gu, " ").trim();
+}
+
+export async function listNovels({ from, to, status, genre, q, slugQuery, authorIds, sort = "latest" } = {}) {
   const supabase = createAdminClient();
   // Lọc theo thể loại cần inner join để loại truyện không thuộc thể loại đó.
   const fields = genre ? NOVEL_FIELDS.replace("genres(", "genres!inner(") : NOVEL_FIELDS;
@@ -29,7 +43,16 @@ export async function listNovels({ from, to, status, genre, q, sort = "latest" }
   let query = supabase.from("novels").select(fields, { count: "exact" }).eq("published", true);
   if (status) query = query.eq("status", status);
   if (genre) query = query.eq("genres.slug", genre);
-  if (q) query = query.ilike("title", `%${q.replace(/[%_,()]/g, " ")}%`);
+  if (Array.isArray(authorIds) && authorIds.length) query = query.in("author_id", authorIds);
+  if (q || slugQuery) {
+    const filters = [];
+    const safeTitle = safeSearchText(q);
+    const safeSlug = String(slugQuery ?? "").replace(/[^a-z0-9-]/g, "").slice(0, 100);
+    if (safeTitle) filters.push(`title.ilike.%${safeTitle}%`);
+    if (safeSlug) filters.push(`slug.ilike.%${safeSlug}%`);
+    if (filters.length) query = query.or(filters.join(","));
+    else query = query.eq("novel_id", -1);
+  }
 
   const order = SORTS[sort] ?? SORTS.latest;
   const { data, error, count } = await query
