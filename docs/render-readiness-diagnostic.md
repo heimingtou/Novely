@@ -1,5 +1,13 @@
 # Render readiness diagnostic patch
 
+CA fix after confirmed Render log: Production now applies exactly
+`pem.replace(/^\uFEFF/,'').trim().replaceAll('\r\n','\n')+'\n'` before the
+mandatory trusted SHA256 comparison, then passes those same verified bytes to
+TLS/downstream admission. Hash, certificate validity, hostname and
+rejectUnauthorized remain unchanged.15/15 targeted checks PASS, including
+missing/extra newline, wrong certificate, modified signature and downstream hash.
+Earlier diagnostic-only behavior below is historical; no database/Render change.
+
 03/12/2026, follow-up to release e922d216. No activation, password/role changes,
 database audit, TLS bypass or health-check-path change.
 

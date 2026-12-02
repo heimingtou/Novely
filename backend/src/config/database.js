@@ -60,21 +60,25 @@ export function parseDatabaseConfig(environment = process.env, { readCa = (path)
     try {
       if (!caPath || !isAbsolute(caPath)) throw new Error();
       caReason='read_failed';
-      const ca = readCa(caPath);
+      let ca = readCa(caPath);
       caReason='invalid_certificate';
-      const certificate = new X509Certificate(ca);
-      // Diagnostics only for one PUBLIC certificate, never arbitrary file bytes.
       const pem=Buffer.from(ca).toString('utf8');
+      const normalizedPem=pem.replace(/^\uFEFF/,'').trim().replaceAll('\r\n','\n')+'\n';
+      const certificate = new X509Certificate(production ? normalizedPem : ca);
+      // Diagnostics only for one PUBLIC certificate, never arbitrary file bytes.
       if(/^\s*-----BEGIN CERTIFICATE-----[A-Za-z0-9+/=\s]+-----END CERTIFICATE-----\s*$/.test(pem)){
         const digest=value=>createHash('sha256').update(value).digest('hex');
         caDiagnostic={observedSha256:digest(ca),expectedSha256:PRODUCTION_TARGET.caSha256,
           crlf:pem.includes('\r\n'),bom:pem.charCodeAt(0)===0xfeff,
           lfOnlyWouldMatch:digest(pem.replaceAll('\r\n','\n'))===PRODUCTION_TARGET.caSha256,
-          trimAndLfWouldMatch:digest(pem.replace(/^\uFEFF/,'').trim().replaceAll('\r\n','\n')+'\n')===PRODUCTION_TARGET.caSha256};
+          trimAndLfWouldMatch:digest(normalizedPem)===PRODUCTION_TARGET.caSha256};
       }
       caReason='not_ca';
       if (certificate.ca !== true) throw new Error();
       caReason='hash_mismatch';
+      // Accept only the reviewed bytes after this exact transport-format repair.
+      // TLS and downstream admission must receive the same hash-verified CA.
+      if (production) ca=normalizedPem;
       if (production && createHash('sha256').update(ca).digest('hex') !== PRODUCTION_TARGET.caSha256) throw new Error();
       caReason='certificate_time_invalid';
       if (production && (Date.now()<Date.parse(certificate.validFrom)||Date.now()>Date.parse(certificate.validTo))) throw new Error();

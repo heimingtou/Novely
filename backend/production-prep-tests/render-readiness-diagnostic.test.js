@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {rootCertificates} from 'node:tls';
+import {verifyProductionConnection} from '../src/database/verify-production.js';
 import {parseDatabaseConfig} from '../src/config/database.js';
 import {PRODUCTION_TARGET as target} from '../src/config/production.js';
 import {databaseStartupDiagnostic} from '../src/database/startup-diagnostic.js';
@@ -10,15 +13,27 @@ const env={DATABASE_PROFILE:'supabase-social-production',SUPABASE_PROJECT_REF:ta
  SUPABASE_DB_ROLE:target.role,DATABASE_CA_FILE:'/etc/secrets/prod-ca-2021.crt',
  DATABASE_URL:`postgresql://${target.role}.${target.projectRef}:synthetic@${target.host}:5432/postgres?schema=public`};
 function parse(value){return parseDatabaseConfig(env,{readCa:()=>value});}
-test('Render/Linux CA path accepts exact pinned bytes; formatting drift still rejects with public-only diagnostics',()=>{
+test('Render CA formatting repair accepts only trusted normalized bytes and preserves TLS guards',()=>{
  assert.equal(parse(ca).pool.ssl.rejectUnauthorized,true);
- for(const [name,value] of [['crlf',ca.replaceAll('\n','\r\n')],['extra-newline',ca+'\n'],['missing-final-newline',ca.trimEnd()],['bom','\uFEFF'+ca]]){
-  assert.throws(()=>parse(value),e=>{
-   const d=databaseStartupDiagnostic(e);assert.equal(d.phase,'configuration');assert.equal(d.chain[0].code,'DATABASE_CA_INVALID');
-   assert.equal(d.chain[0].ca.reason,'hash_mismatch',name);assert.equal(d.chain[0].ca.trimAndLfWouldMatch,true);
-   assert.equal(JSON.stringify(d).includes('BEGIN CERTIFICATE'),false);return true;
-  });
+ for(const [name,value] of [['exact',ca],['crlf',ca.replaceAll('\n','\r\n')],['extra-newline',ca+'\n\n'],['missing-final-newline',ca.trimEnd()],['bom','\uFEFF'+ca],['outer-whitespace',' \n'+ca+' \n']]){
+  const ssl=parse(value).pool.ssl;
+  assert.equal(ssl.ca,ca,name);assert.equal(ssl.rejectUnauthorized,true);assert.equal(ssl.servername,target.host);
+  assert.equal(createHash('sha256').update(ssl.ca).digest('hex'),target.caSha256);
  }
+});
+test('wrong certificates and edited certificate contents remain fail closed after normalization',()=>{
+ for(const value of [rootCertificates[0],rootCertificates[0]+'\n\n',ca.replace('MIID','NIID'),ca.replace('CERTIFICATE','ALTERED'),ca+ca]){
+  assert.throws(()=>parse(value),e=>e.code==='DATABASE_CA_INVALID');
+ }
+ const lines=ca.trimEnd().split('\n'),last=lines.length-2;
+ lines[last]=(lines[last][0]==='A'?'B':'A')+lines[last].slice(1);
+ assert.throws(()=>parse(lines.join('\n')+'\n'),e=>e.code==='DATABASE_CA_INVALID'&&e.caDiagnostic.reason==='hash_mismatch');
+});
+test('downstream Production verifier receives normalized trusted CA before any metadata query',async()=>{
+ const config=parse(ca.trimEnd());let calls=0;const sentinel=Error('Unit stop before metadata');
+ const client={connection:{stream:{encrypted:true,authorized:true}},query(){calls++;throw sentinel;}};
+ await assert.rejects(()=>verifyProductionConnection(client,config),e=>e===sentinel);
+ assert.equal(calls,1);
 });
 test('missing file, invalid PEM and private appended data never dump content or sensitive file hashes',()=>{
  const secret='synthetic_private_content_do_not_log';
@@ -31,7 +46,7 @@ test('missing file, invalid PEM and private appended data never dump content or 
 });
 test('lazy provider config errors are logged safely, throttled and stay 503 until corrected',async()=>{
  const logs=[];let fixed=false;
- const service=createReadinessService({logger:{error:s=>logs.push(s)},repository:{async checkConnection(){if(!fixed)return parse(ca+'\n');return true;}}});
+ const service=createReadinessService({logger:{error:s=>logs.push(s)},repository:{async checkConnection(){if(!fixed)return parse(rootCertificates[0]);return true;}}});
  assert.equal(await service.check(),false);assert.equal(await service.check(),false);assert.equal(logs.length,1);
  assert.match(logs[0],/DATABASE_CA_INVALID/);assert.match(logs[0],/hash_mismatch/);
  fixed=true;assert.equal(await service.check(),true);
