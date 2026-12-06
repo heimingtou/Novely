@@ -36,28 +36,85 @@ function inspect(error) {
   };
 }
 
+function extractConstraintInfo(error) {
+  const cause = error?.meta?.driverAdapterError?.cause ?? error?.cause;
+  const constraint =
+    cause?.constraint?.name ??
+    cause?.constraint ??
+    error?.meta?.constraint ??
+    error?.constraint ??
+    null;
+
+  const target =
+    error?.meta?.target ??
+    cause?.constraint?.fields ??
+    null;
+
+  return { constraint, target };
+}
+
 export function mapDatabaseError(error) {
   const info = inspect(error);
   if (!info.isDatabase) return null;
+
   let mapped;
-  if (info.codes.some((code) => UNAVAILABLE_CODES.has(code) || NETWORK_CODES.has(code) || /^08[0-9A-Z]{3}$/.test(code))
-    || info.kinds.some((kind) => UNAVAILABLE_KINDS.has(kind))
-    || (info.initialization && !info.prismaCode)) {
+
+  // 1. Lỗi kết nối / DB chưa sẵn sàng hoặc đang khởi tạo
+  if (
+    info.codes.some(
+      (code) =>
+        UNAVAILABLE_CODES.has(code) ||
+        NETWORK_CODES.has(code) ||
+        /^08[0-9A-Z]{3}$/.test(code) // Nhóm SQLSTATE 08xxx: Connection Exception
+    ) ||
+    info.kinds.some((kind) => UNAVAILABLE_KINDS.has(kind)) ||
+    (info.initialization && !info.prismaCode)
+  ) {
     mapped = [503, "DATABASE_UNAVAILABLE", "Cơ sở dữ liệu chưa sẵn sàng."];
+
+    // 2. Vi phạm UNIQUE constraint hoặc PRIMARY KEY (P2002: Prisma, 23505: PostgreSQL unique_violation)
   } else if (info.codes.some((code) => ["P2002", "23505"].includes(code))) {
     mapped = [409, "UNIQUE_CONSTRAINT", "Dữ liệu đã tồn tại."];
+
+    // 3. Vi phạm FOREIGN KEY constraint (P2003/P2014: Prisma, 23503/23001: PostgreSQL FK violation/restrict)
   } else if (info.codes.some((code) => ["P2003", "P2014", "23503", "23001"].includes(code))) {
     mapped = [409, "FOREIGN_KEY_CONSTRAINT", "Thao tác xung đột với dữ liệu liên quan."];
+
+    // 4. Không tìm thấy bản ghi khi update/delete/find bắt buộc
   } else if (info.codes.some((code) => ["P2001", "P2015", "P2025"].includes(code))) {
     mapped = [404, "RECORD_NOT_FOUND", "Không tìm thấy dữ liệu."];
+
+    // 5. Vi phạm CHECK constraint (PostgreSQL 23514; Prisma 7.10.1 bọc qua P2039 + driverAdapterError.cause)
   } else if (info.sqlState === "23514") {
-    // Observed on Prisma 7.10.1 as P2039 + meta.driverAdapterError.cause.
     mapped = [422, "CHECK_CONSTRAINT", "Dữ liệu không thỏa điều kiện cho phép."];
-  } else if (info.codes.some((code) => ["P2000", "P2011", "23502", "22001", "22003", "22P02"].includes(code))) {
+
+    // 6. Dữ liệu sai kiểu, vượt độ dài, thiếu NOT NULL hoặc giá trị ngoài miền cho phép
+  } else if (
+    info.codes.some((code) =>
+      ["P2000", "P2011", "23502", "22001", "22003", "22P02"].includes(code)
+    )
+  ) {
     mapped = [422, "INVALID_DATA", "Dữ liệu không hợp lệ."];
+
+    // 7. Các lỗi DB khác chưa phân loại cụ thể
   } else {
     mapped = [500, "INTERNAL_ERROR", "Lỗi máy chủ."];
   }
+
   const [status, code, message] = mapped;
-  return { status, code, message, diagnostic: { prismaCode: info.prismaCode, sqlState: info.sqlState } };
+
+  // Thông tin chẩn đoán cơ bản luôn trả về để theo dõi lỗi
+  const diagnostic = {
+    prismaCode: info.prismaCode,
+    sqlState: info.sqlState,
+  };
+
+  // Chỉ đính kèm tên constraint/target ngoài môi trường production để tránh lộ cấu trúc DB
+  // if (process.env.NODE_ENV !== "production") {
+  //   const { constraint, target } = extractConstraintInfo(error);
+  //   if (constraint) diagnostic.constraint = constraint;
+  //   if (target) diagnostic.target = target;
+  // }
+
+  return { status, code, message, diagnostic };
 }

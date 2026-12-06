@@ -114,7 +114,7 @@ export default function Navbar({ genres = [] }) {
                 <hr className="w-full" />
               </>}
 
-              <div className="flex items-center gap-2 text-xs font-semibold opacity-70 pt-1"><Settings size={16} /><span>{t("setting")}</span></div>
+              {/* <button type="button" className="btn-avt"><Settings /><span>{t("setting")}</span></button> */}
               <ThemeToggle />
               <LanguageSwitcher />
               <div className="block md:hidden">
