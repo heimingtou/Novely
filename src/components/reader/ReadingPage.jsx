@@ -10,6 +10,7 @@ import { DEFAULT_SETTINGS, READER_FONTS, normalizeAnnotations, normalizeBookmark
 import { useReaderStorage, useCloudReading } from "./useReaderStorage";
 import { useSession } from "@/components/auth/SessionProvider";
 import { readingPrefix, guestHistoryKey, normalizeGuestHistory } from "@/lib/reading-sync.mjs";
+import { clippingMetaKey } from "@/lib/library-model.mjs";
 import { updateLocalStorageState } from "@/lib/useLocalStorageState";
 import ChapterNavigation from "./ChapterNavigation";
 import ReaderSettings from "./ReaderSettings";
@@ -85,6 +86,24 @@ function AccountReading({ novel, chapter, novelId, chapterId, chapterIds, accoun
   const reflowPosition = useRef(null);
   const settingsButton = useRef(null);
   const words = chapter.paragraphs.reduce((total, paragraph) => total + paragraph.text.split(/\s+/).length, 0);
+
+  useEffect(() => {
+    if (!ready || annotations.length === 0) return;
+    try {
+      window.localStorage?.setItem(
+        clippingMetaKey(accountId, novelId, chapterId),
+        JSON.stringify({
+          novelId,
+          novelSlug: novel.id,
+          novelTitle: novel.title,
+          author: novel.author,
+          chapterId,
+          chapterNumber: chapter.number,
+          chapterTitle: chapter.title,
+        }),
+      );
+    } catch { /* Ignore blocked or full Storage for clipping metadata. */ }
+  }, [ready, annotations.length, accountId, novelId, chapterId, novel.id, novel.title, novel.author, chapter.number, chapter.title]);
 
   useEffect(() => {
     const reader = readerRef.current;
