@@ -39,21 +39,18 @@ export default async function AdminPage() {
   let reports = { data: [], meta: { page: 1, total: 0, totalPages: 0 } };
   let novels = { data: [], meta: { page: 1, total: 0, totalPages: 0 } };
   let users = { data: [], meta: { page: 1, total: 0, totalPages: 0 } };
-  let systemStatus = null;
 
   try {
-    const [ov, rp, nv, us, sys] = await Promise.all([
+    const [ov, rp, nv, us] = await Promise.all([
       adminRequest("overview", null, { days: 30 }),
       adminRequest("listReports", null, { status: "all", page: 1, limit: 20 }),
       adminRequest("listNovels", null, { published: "all", q: "", page: 1, limit: 20 }),
       adminRequest("listUsers", null, { role: "all", q: "", page: 1, limit: 20 }),
-      adminRequest("systemStatus"),
     ]);
     overview = ov;
     reports = rp;
     novels = nv;
     users = us;
-    systemStatus = sys;
   } catch (error) {
     initialError = error?.message || "Không thể kết nối tới module quản trị trên máy chủ.";
   }
@@ -66,7 +63,6 @@ export default async function AdminPage() {
       initialReports={reports}
       initialNovels={novels}
       initialUsers={users}
-      initialSystemStatus={systemStatus}
     />
   );
 }

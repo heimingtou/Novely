@@ -278,6 +278,8 @@ export const english = {
   "Đã xuất bản truyện.": "Novel published.",
   "Đã gỡ xuất bản truyện.": "Novel unpublished.",
   "Đã cập nhật vai trò người dùng.": "User role updated.",
+  "Phân bố truyện theo thể loại": "Stories by genre",
+  "Chưa có dữ liệu thể loại.": "No genre data yet.",
 };
 
 export const vietnamese = {

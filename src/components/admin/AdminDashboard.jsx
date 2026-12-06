@@ -3,12 +3,12 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
-  Activity,
   BarChart3,
   BookOpen,
   CheckCircle2,
   EyeOff,
   Flag,
+  Layers,
   RefreshCw,
   Search,
   ShieldCheck,
@@ -17,15 +17,6 @@ import {
 import { useI18n } from "@/components/i18n/LocaleProvider";
 import { adminAction } from "@/app/admin/actions";
 
-const SYSTEM_MODULES = [
-  { key: "foundation", code: "BE01–BE04", label: "Nền tảng, Auth, Truyện & Chương", alwaysOn: true },
-  { key: "libraryPrivacy", code: "BE05", label: "Thư viện & Tiến độ đọc" },
-  { key: "socialEnabled", code: "BE06", label: "Tương tác (Thích, Bình luận, Đánh giá)" },
-  { key: "notificationsEnabled", code: "BE06.7", label: "Thông báo người dùng" },
-  { key: "forumEnabled", code: "BE07", label: "Diễn đàn cộng đồng" },
-  { key: "adminEnabled", code: "BE08", label: "Phân tích & Quản trị" },
-];
-
 export default function AdminDashboard({
   accountId,
   initialError = "",
@@ -33,13 +24,11 @@ export default function AdminDashboard({
   initialReports = { data: [], meta: { page: 1, total: 0, totalPages: 0 } },
   initialNovels = { data: [], meta: { page: 1, total: 0, totalPages: 0 } },
   initialUsers = { data: [], meta: { page: 1, total: 0, totalPages: 0 } },
-  initialSystemStatus = null,
 }) {
   const { locale, t } = useI18n();
   const [activeTab, setActiveTab] = useState("overview");
   const [overview, setOverview] = useState(initialOverview);
   const [windowDays, setWindowDays] = useState(initialOverview?.windowDays || 30);
-  const [systemStatus, setSystemStatus] = useState(initialSystemStatus);
   const [reports, setReports] = useState(initialReports?.data || []);
   const [reportFilter, setReportFilter] = useState("all");
   const [novels, setNovels] = useState(initialNovels?.data || []);
@@ -57,18 +46,19 @@ export default function AdminDashboard({
     return Math.max(1, ...series.map((d) => Number(d.views || 0)));
   }, [overview]);
 
+  const maxGenreCount = useMemo(() => {
+    const genres = overview?.genreDistribution || [];
+    return Math.max(1, ...genres.map((g) => Number(g.novelCount || 0)));
+  }, [overview]);
+
   async function refreshOverview(days = windowDays) {
     setBusyKey("overview");
     setError("");
-    const [ov, sys] = await Promise.all([
-      adminAction(accountId, "overview", null, { days }),
-      adminAction(accountId, "systemStatus"),
-    ]);
+    const ov = await adminAction(accountId, "overview", null, { days });
     setBusyKey("");
     if (!ov.ok) { setError(ov.error); return; }
     setOverview(ov.data);
     setWindowDays(days);
-    if (sys.ok) setSystemStatus(sys.data);
   }
 
   async function loadReports(status = reportFilter) {
@@ -308,30 +298,33 @@ export default function AdminDashboard({
             <article className="admin-card">
               <div className="admin-card-head">
                 <h2>
-                  <Activity size={18} /> {t("Trạng thái tích hợp hệ thống (BE01–BE09)")}
+                  <Layers size={18} /> {t("Phân bố truyện theo thể loại")}
                 </h2>
-                {systemStatus && (
-                  <span className="admin-pill-neutral">
-                    Profile: {systemStatus.databaseProfile} · Node {systemStatus.nodeVersion}
-                  </span>
-                )}
               </div>
-              <div className="admin-status-grid">
-                {SYSTEM_MODULES.map((mod) => {
-                  const active = mod.alwaysOn || Boolean(systemStatus?.modules?.[mod.key]);
-                  return (
-                    <div key={mod.key} className="admin-status-item">
-                      <div>
-                        <strong>{mod.code}</strong>
-                        <p>{t(mod.label)}</p>
+              {(overview?.genreDistribution || []).length === 0 ? (
+                <p className="admin-empty">{t("Chưa có dữ liệu thể loại.")}</p>
+              ) : (
+                <div className="admin-genre-grid">
+                  {overview.genreDistribution.map((genre) => (
+                    <Link key={genre.slug} href={`/novel/${genre.slug}`} className="admin-genre-item">
+                      <div className="admin-genre-top">
+                        <strong>{t(genre.name)}</strong>
+                        <span className="admin-muted">{genre.novelCount} {t("truyện")}</span>
                       </div>
-                      <span className={`admin-status-badge ${active ? "is-on" : "is-off"}`}>
-                        {t(active ? "Đã kích hoạt" : "Chưa bật")}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
+                      <div className="admin-bar-track">
+                        <div
+                          className="admin-bar-fill admin-genre-bar"
+                          style={{
+                            width: genre.novelCount > 0
+                              ? `${Math.max(8, Math.round((Number(genre.novelCount) / maxGenreCount) * 100))}%`
+                              : "0%",
+                          }}
+                        />
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              )}
             </article>
           </section>
         )}
