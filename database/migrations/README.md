@@ -1,5 +1,15 @@
 # Migration chuyển tiếp BE02.4
 
+## Mở rộng Forum BE07 (chưa tự áp dụng lên cloud)
+
+`20261206_01_expand_forum.sql` mở rộng schema Forum trên PostgreSQL 17+ (bổ sung
+`slug`, `label`, `icon`, `sort_order` và seed 8 chủ đề chuẩn cho `forum_category`;
+bổ sung `novel_id`, `spoiler`, `view_count`, `edited_at` cho `forum_post`; bổ sung
+`spoiler`, `deleted_at` cho `forum_comment`; tạo bảng `forum_saved_post` bật RLS
+và thu hồi quyền mặc định). File chỉ chuẩn bị migration và cần chạy thủ công trong
+transaction đơn (`--single-transaction --set ON_ERROR_STOP=1`) sau khi được duyệt,
+cùng với `database/proposals/be07-forum-access.sql`.
+
 ## Mô tả thể loại công khai
 
 `20261130_01_add_genre_description.sql` thêm cột `genres.description` nullable

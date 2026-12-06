@@ -11,7 +11,10 @@ import { ApiError } from "../../shared/errors/api-error.js";
 
 export function createUsersRouter({ getClient, config = {}, avatarStorage, logger } = {}) {
   const router = Router();
-  const service = createUsersService({ repository: createUsersRepository({ getClient }) });
+  const service = createUsersService({
+    repository: createUsersRepository({ getClient }),
+    forumEnabled: Boolean(config.forumEnabled),
+  });
   const auth = createAuthService({ repository: createAuthRepository({ getClient }),
     tokens: createSessionTokens({ secret: config.authSecret }) });
   const write = createUsersWriteService({ getClient, avatarStorage, logger });

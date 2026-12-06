@@ -1,5 +1,30 @@
+import "server-only";
 import { CHATBOT_SYSTEM_INSTRUCTION } from "@/server/chatbot/rules";
 import { fetchGenreCatalog, findMatchingChapters, findRecommendedNovels, getLibraryIntent, matchGenreNames } from "@/server/chatbot/library";
+import { consumeRateLimit, getClientIp } from "@/server/security/rate-limit";
+
+function jsonResponse(data, init = {}) {
+  const headers = new Headers(init.headers);
+  headers.set("Cache-Control", "no-store");
+  return Response.json(data, { ...init, headers });
+}
+
+function isOriginAllowed(request) {
+  const origin = request.headers.get("origin");
+  if (!origin) return true;
+  let requestOrigin;
+  try {
+    requestOrigin = new URL(request.url).origin;
+  } catch {
+    return false;
+  }
+  if (origin === requestOrigin) return true;
+  const configured = (process.env.CORS_ORIGINS ?? "")
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+  return configured.includes(origin);
+}
 
 function getReply(interaction) {
   if (typeof interaction.output_text === "string" && interaction.output_text.trim()) {
@@ -48,6 +73,7 @@ async function selectMatchingGenreIds({ endpoint, apiKey, model, message, genres
     }),
     signal: AbortSignal.timeout(30000),
     cache: "no-store",
+    redirect: "error",
   });
   const result = await response.json().catch(() => null);
   if (!response.ok) {
@@ -66,38 +92,50 @@ async function selectMatchingGenreIds({ endpoint, apiKey, model, message, genres
 }
 
 export async function POST(request) {
+  if (!isOriginAllowed(request)) {
+    return jsonResponse({ error: "Origin không được phép truy cập Novely AI." }, { status: 403 });
+  }
+
   const apiUrl = process.env.VITE_API_URL;
   const apiKey = process.env.KEY;
 
   if (!apiUrl || !apiKey) {
-    return Response.json({ error: "Novely AI chưa được cấu hình trên máy chủ." }, { status: 503 });
+    return jsonResponse({ error: "Novely AI chưa được cấu hình trên máy chủ." }, { status: 503 });
   }
 
   let endpoint;
   try {
     endpoint = new URL(apiUrl);
   } catch {
-    return Response.json({ error: "Địa chỉ API của Novely AI không hợp lệ." }, { status: 503 });
+    return jsonResponse({ error: "Địa chỉ API của Novely AI không hợp lệ." }, { status: 503 });
   }
 
   if (endpoint.protocol !== "https:" || endpoint.hostname !== "generativelanguage.googleapis.com" || !endpoint.pathname.endsWith("/interactions")) {
-    return Response.json({ error: "Địa chỉ Gemini API không hợp lệ." }, { status: 503 });
+    return jsonResponse({ error: "Địa chỉ Gemini API không hợp lệ." }, { status: 503 });
+  }
+
+  const rateLimit = consumeRateLimit("chatbot", getClientIp(request.headers), { limit: 20, windowMs: 60_000 });
+  if (!rateLimit.allowed) {
+    return jsonResponse(
+      { error: "Bạn gửi quá nhiều tin nhắn liên tiếp. Vui lòng chờ một lát rồi thử lại." },
+      { status: 429, headers: { "Retry-After": String(rateLimit.retryAfterSeconds) } },
+    );
   }
 
   let body;
   try {
     body = await request.json();
   } catch {
-    return Response.json({ error: "Tin nhắn không hợp lệ." }, { status: 400 });
+    return jsonResponse({ error: "Tin nhắn không hợp lệ." }, { status: 400 });
   }
 
   if (!body || typeof body !== "object" || Array.isArray(body)) {
-    return Response.json({ error: "Tin nhắn không hợp lệ." }, { status: 400 });
+    return jsonResponse({ error: "Tin nhắn không hợp lệ." }, { status: 400 });
   }
 
   const message = typeof body.message === "string" ? body.message.trim() : "";
   if (!message || message.length > 2000) {
-    return Response.json({ error: "Tin nhắn phải có từ 1 đến 2000 ký tự." }, { status: 400 });
+    return jsonResponse({ error: "Tin nhắn phải có từ 1 đến 2000 ký tự." }, { status: 400 });
   }
 
   let libraryContext = null;
@@ -128,11 +166,11 @@ export async function POST(request) {
     }
   } catch (error) {
     console.error("[chatbot] public library lookup failed", error.message);
-    return Response.json({ error: "Chưa truy cập được thư viện truyện. Vui lòng thử lại sau." }, { status: 503 });
+    return jsonResponse({ error: "Chưa truy cập được thư viện truyện. Vui lòng thử lại sau." }, { status: 503 });
   }
 
   if (libraryContext?.kind === "chapter_search" && libraryContext.chapters.length === 0) {
-    return Response.json({
+    return jsonResponse({
       reply: "Mình chưa tìm thấy chương nào có tình tiết khớp đủ rõ với mô tả này nên chưa thể xác định số chương. Bạn nhớ thêm tên nhân vật, vật đặc biệt hoặc một câu thoại nào không?",
       interactionId: null,
       sources: [],
@@ -181,6 +219,7 @@ export async function POST(request) {
       body: JSON.stringify(payload),
       signal: AbortSignal.timeout(45000),
       cache: "no-store",
+      redirect: "error",
     });
 
     const result = await upstream.json().catch(() => null);
@@ -200,7 +239,7 @@ export async function POST(request) {
             : upstream.status === 400
               ? "Gemini từ chối yêu cầu. Hãy kiểm tra model Gemini đang cấu hình."
               : "Novely AI chưa thể trả lời. Vui lòng thử lại sau.";
-      return Response.json({
+      return jsonResponse({
         error: errorMessage,
       }, { status: upstream.status === 429 || upstream.status === 503 ? upstream.status : 502 });
     }
@@ -208,7 +247,7 @@ export async function POST(request) {
     const reply = result && getReply(result);
     if (!reply) {
       console.error("[chatbot] Gemini returned an empty response");
-      return Response.json({ error: "Novely AI chưa tạo được câu trả lời. Vui lòng thử lại." }, { status: 502 });
+      return jsonResponse({ error: "Novely AI chưa tạo được câu trả lời. Vui lòng thử lại." }, { status: 502 });
     }
 
     if (isNovelRecommendation) {
@@ -261,7 +300,7 @@ export async function POST(request) {
         genres: novel.genres.map((genre) => genre.name),
       }));
 
-      return Response.json({ reply: recommendation, interactionId: result.id || null, sources });
+      return jsonResponse({ reply: recommendation, interactionId: result.id || null, sources });
     }
 
     const sources = libraryContext?.kind === "chapter_search"
@@ -290,7 +329,7 @@ export async function POST(request) {
       }
     }
 
-    return Response.json({
+    return jsonResponse({
       reply: finalReply,
       interactionId: result.id || null,
       sources,
@@ -298,7 +337,7 @@ export async function POST(request) {
   } catch (error) {
     console.error("[chatbot] Gemini request could not be completed", error.name);
     const timedOut = error.name === "TimeoutError" || error.name === "AbortError";
-    return Response.json({
+    return jsonResponse({
       error: timedOut ? "Novely AI phản hồi quá lâu. Vui lòng thử lại." : "Không thể kết nối với Novely AI. Vui lòng thử lại sau.",
     }, { status: timedOut ? 504 : 502 });
   }

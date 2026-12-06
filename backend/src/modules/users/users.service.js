@@ -14,7 +14,7 @@ function lookup(value) {
   return { userId };
 }
 
-export function createUsersService({ repository }) {
+export function createUsersService({ repository, forumEnabled = false }) {
   return Object.freeze({
     async publicProfile(idOrUsername) {
       const user = await repository.findPublic(lookup(idOrUsername));
@@ -31,10 +31,12 @@ export function createUsersService({ repository }) {
       const user = await repository.findPage(lookup(idOrUsername));
       if (!user) throw notFound();
       const isOwner = viewer?.id === user.userId;
-      const [novels, reviews, following, followingCount, privateUser] = await Promise.all([
+      const loadForumPosts = forumEnabled && typeof repository.forumPosts === "function";
+      const [novels, reviews, following, followingCount, privateUser, forumPosts] = await Promise.all([
         repository.pageNovels(user.userId, isOwner), repository.reviews(user.userId), repository.following(user.userId),
         viewer && !isOwner ? repository.isFollowing(viewer.id, user.userId) : 0,
         isOwner ? repository.findPrivate(user.userId) : null,
+        loadForumPosts ? repository.forumPosts(user.userId) : [],
       ]);
       if (isOwner && !privateUser) throw notFound();
       const profile = user.profile ?? {};
@@ -52,7 +54,18 @@ export function createUsersService({ repository }) {
           title: novel.title, chapters: novel.countChapter,
           status: novel.published ? STATUS_LABELS[novel.status] : "Chưa xuất bản",
           description: novel.description, cover: novel.coverUrl })),
-        posts: [],
+        posts: (forumPosts || []).map((post) => ({
+          id: post.id,
+          title: post.title,
+          content: post.content,
+          href: `/forum/${post.id}`,
+          category: post.category?.name ?? "",
+          spoiler: Boolean(post.spoiler),
+          createdAt: post.createdAt,
+          date: new Intl.DateTimeFormat("vi-VN", {
+            day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Asia/Bangkok",
+          }).format(new Date(post.createdAt)),
+        })),
         reviews: reviews.filter((review) => review.novel?.published).map((review) => ({
           id: review.reviewId, title: review.novel.title, href: `/novels/${review.novel.slug}`,
           rating: review.rating, content: review.content ?? "",

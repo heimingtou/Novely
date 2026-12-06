@@ -21,16 +21,20 @@ export default function Navbar({ genres = [] }) {
   const isSearchPage = pathname === "/search";
   const [open, setOpen] = useState(false);
   const [openGen, setOpenGen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [mobileNotifOpen, setMobileNotifOpen] = useState(false);
   const { user, logout, pending: loggingOut } = useSession();
   const login = Boolean(user);
   const authHref = `/auth?next=${encodeURIComponent(pathname || "/")}`;
   const genreRef = useRef(null);
   const avatarRef = useRef(null);
+  const notifRef = useRef(null);
 
   useEffect(() => {
     function closePopups(event) {
       if (genreRef.current && !genreRef.current.contains(event.target)) setOpenGen(false);
-      if (avatarRef.current && !avatarRef.current.contains(event.target)) setOpen(false);
+      if (avatarRef.current && !avatarRef.current.contains(event.target)) { setOpen(false); setMobileNotifOpen(false); }
+      if (notifRef.current && !notifRef.current.contains(event.target)) setNotifOpen(false);
     }
     document.addEventListener("mousedown", closePopups);
     return () => document.removeEventListener("mousedown", closePopups);
@@ -79,7 +83,32 @@ export default function Navbar({ genres = [] }) {
             <TextSearch />
           </Link>
           <div className="max-md:hidden flex flex-row gap-[3rem] items-center ml-2 mr-2">
-            <Link href="/novel/2" aria-label={t("thông báo")}><BellIcon /></Link>
+            <div
+              className="relative flex items-center"
+              ref={notifRef}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") { setNotifOpen(false); event.currentTarget.querySelector("button")?.focus(); }
+              }}
+            >
+              <button
+                type="button"
+                className="cursor-pointer flex items-center"
+                aria-label={t("thông báo")}
+                aria-expanded={notifOpen}
+                onClick={() => { setNotifOpen(!notifOpen); setOpen(false); setOpenGen(false); }}
+              >
+                <BellIcon />
+              </button>
+              {notifOpen && (
+                <div
+                  role="status"
+                  className="bg-card text-card-foreground border border-border rounded-lg shadow-xl p-4 w-72 absolute right-0 top-full mt-3 z-50 text-sm"
+                >
+                  <p className="font-semibold mb-1">{t("thông báo")}</p>
+                  <p className="opacity-70 text-xs">{t("Chưa có thông báo mới.")}</p>
+                </div>
+              )}
+            </div>
             {!login
               ? <Link href={authHref} className="btn_nav">{t("Đăng nhập")}</Link>:
               <Link href="/Writer" className="btn_nav flex flex-row" onClick={() => setOpen(false)}><PencilSparkles /><span>{t("writer")}</span></Link>
@@ -104,11 +133,16 @@ export default function Navbar({ genres = [] }) {
                 <button type="button" className="btn-avt w-full cursor-pointer" onClick={() => { setOpen(false); router.push(`/users/${user.id}`); }}><UserPen /><span>{t("profile")}</span></button>
                 <hr className="w-full" />
                 <Link href="/Writer" className="btn-avt block md:hidden" onClick={() => setOpen(false)}><PencilSparkles /><span>{t("writer")}</span></Link>
-                <div className="block md:hidden"><button type="button" className="btn-avt"><BellIcon /><span>{t("thông báo")}</span></button></div>
+                <div className="block md:hidden w-full">
+                  <button type="button" className="btn-avt" onClick={() => setMobileNotifOpen(!mobileNotifOpen)} aria-expanded={mobileNotifOpen}>
+                    <BellIcon /><span>{t("thông báo")}</span>
+                  </button>
+                  {mobileNotifOpen && <p className="text-xs opacity-70 mt-1 pl-7" role="status">{t("Chưa có thông báo mới.")}</p>}
+                </div>
                 <hr className="w-full" />
               </>}
 
-              <button type="button" className="btn-avt"><Settings /><span>{t("setting")}</span></button>
+              <div className="flex items-center gap-2 text-xs font-semibold opacity-70 pt-1"><Settings size={16} /><span>{t("setting")}</span></div>
               <ThemeToggle />
               <LanguageSwitcher />
               <div className="block md:hidden">
