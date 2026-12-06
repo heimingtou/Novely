@@ -2,12 +2,12 @@
   position: relative;
   isolation: isolate;
   display: grid;
-  width: calc(100% - clamp(24px, 6vw, 96px));
+  width: calc(100% - clamp(14px, 6vw, 86px));
   max-width: 1600px;
   min-height: clamp(430px, 43vw, 610px);
   grid-template-columns: minmax(0, 1fr) minmax(280px, 0.86fr);
   align-items: center;
-  margin: clamp(18px, 3vw, 36px) auto 28px;
+  margin: clamp(8px, 3vw, 26px) auto 8px;
   padding: clamp(42px, 6.5vw, 96px);
   overflow: hidden;
   border: 1px solid var(--border-color);
