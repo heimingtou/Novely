@@ -79,7 +79,7 @@ export default function Navbar({ genres = [] }) {
             <TextSearch />
           </Link>
           <div className="max-md:hidden flex flex-row gap-[3rem] items-center ml-2 mr-2">
-            <Link href="/novel/2" aria-label={t("thông báo")}><BellIcon /></Link>
+            {/* <Link href="/novel/2" aria-label={t("thông báo")}><BellIcon /></Link> */}
             {!login
               ? <Link href={authHref} className="btn_nav">{t("Đăng nhập")}</Link>:
               <Link href="/Writer" className="btn_nav flex flex-row" onClick={() => setOpen(false)}><PencilSparkles /><span>{t("writer")}</span></Link>
@@ -104,7 +104,7 @@ export default function Navbar({ genres = [] }) {
                 <button type="button" className="btn-avt w-full cursor-pointer" onClick={() => { setOpen(false); router.push(`/users/${user.id}`); }}><UserPen /><span>{t("profile")}</span></button>
                 <hr className="w-full" />
                 <Link href="/Writer" className="btn-avt block md:hidden" onClick={() => setOpen(false)}><PencilSparkles /><span>{t("writer")}</span></Link>
-                <div className="block md:hidden"><button type="button" className="btn-avt"><BellIcon /><span>{t("thông báo")}</span></button></div>
+                {/* <div className="block md:hidden"><button type="button" className="btn-avt"><BellIcon /><span>{t("thông báo")}</span></button></div> */}
                 <hr className="w-full" />
               </>}
 
