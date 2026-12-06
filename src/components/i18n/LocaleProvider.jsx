@@ -65,7 +65,7 @@ export function SiteFooter() {
           <Image src={logoDark} alt="logo" className="hidden dark:block" />
         </Link>
         <p className="site-footer-slogan">{t("noi khoi nguon cua nhung cau truyen")}</p>
-        <p className="site-footer-description">Chào mừng bạn đến với Novely — không gian đọc truyện trực tuyến hiện đại, nơi mỗi trang chữ đều được chăm chút để mang lại trải nghiệm thư giãn và trọn vẹn nhất cho người yêu sách. Dù bạn say mê tiểu thuyết dài kỳ, giả tưởng, trinh thám, học đường hay những mẩu truyện ngắn đầy cảm hứng, Novely luôn sẵn sàng mở ra một thế giới mới ngay trên màn hình của bạn.</p>
+        <p className="site-footer-description">{t("Chào mừng bạn đến với Novely — không gian đọc truyện trực tuyến hiện đại, nơi mỗi trang chữ đều được chăm chút để mang lại trải nghiệm thư giãn và trọn vẹn nhất cho người yêu sách. Dù bạn say mê tiểu thuyết dài kỳ, giả tưởng, trinh thám, học đường hay những mẩu truyện ngắn đầy cảm hứng, Novely luôn sẵn sàng mở ra một thế giới mới ngay trên màn hình của bạn.")}</p>
         <nav className="site-footer-socials" aria-label="Liên hệ trên mạng xã hội">
           <a href="https://www.facebook.com/" target="_blank" rel="noreferrer" aria-label="Facebook"><SocialIcon name="Facebook" /></a>
           <a href="https://www.instagram.com/" target="_blank" rel="noreferrer" aria-label="Instagram"><SocialIcon name="Instagram" /></a>

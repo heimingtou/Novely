@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useI18n } from "@/components/i18n/LocaleProvider";
 import Chatbotform from "./chatbotform";
 import { Bot, MessageCircleCode, Minus, X } from "lucide-react";
 import "./chatbot.css";
@@ -16,6 +17,7 @@ const initialChatHistory = [
 ];
 
 export default function Chatbot() {
+  const { t } = useI18n();
   const [isOpen, setIsOpen] = useState(false);
   const [chatHistory, setChatHistory] = useState(initialChatHistory);
   const [interactionId, setInteractionId] = useState(null);
@@ -28,18 +30,18 @@ export default function Chatbot() {
   }, [chatHistory, isThinking, requestError]);
 
   return (
-    <aside className="novely-chatbot" aria-label="Trợ lý Novely">
+    <aside className="novely-chatbot" aria-label={t("Trợ lý Novely")}>
       {isOpen && (
         <section className="chatbot-popup" aria-labelledby="chatbot-title">
           <header className="chatbot-header">
-            <div className="chatbot-brand-icon"><Image  src={chatbot} width={100} height={140} unoptimized className="object-cover rounded"/></div>
+            <div className="chatbot-brand-icon"><Image src={chatbot} alt={t("Trợ lý Novely")} width={100} height={140} unoptimized className="object-cover rounded"/></div>
             <div className="chatbot-brand-copy">
               <h2 id="chatbot-title">NOVELY</h2>
-              <span><i /> Trợ lý đọc truyện</span>
+              <span><i /> {t("Trợ lý đọc truyện")}</span>
             </div>
             <div className="chatbot-header-actions">
-              <button type="button" aria-label="Thu nhỏ cửa sổ chat" onClick={() => setIsOpen(false)}><Minus size={18} /></button>
-              <button type="button" aria-label="Đóng cửa sổ chat" onClick={() => setIsOpen(false)}><X size={18} /></button>
+              <button type="button" aria-label={t("Thu nhỏ cửa sổ chat")} onClick={() => setIsOpen(false)}><Minus size={18} /></button>
+              <button type="button" aria-label={t("Đóng cửa sổ chat")} onClick={() => setIsOpen(false)}><X size={18} /></button>
             </div>
           </header>
 
@@ -56,7 +58,7 @@ export default function Chatbot() {
                       <p>{item.content}</p>
                       {item.sources?.length > 0 && (
                         <div className="chatbot-sources">
-                          <span>Truyện trong thư viện</span>
+                          <span>{t("Truyện trong thư viện")}</span>
                           {item.sources.map((source, index) => (
                             <a href={source.href} key={`${source.href}-${source.chapterNumber || index}`}>
                               <strong>{source.title}</strong>
@@ -96,11 +98,11 @@ export default function Chatbot() {
         <button
           type="button"
           className="chatbot-launcher"
-          aria-label="Mở trợ lý Novely"
+          aria-label={t("Mở trợ lý Novely")}
           aria-expanded={isOpen}
           onClick={() => setIsOpen(true)}
         >
-          <Image  src={chatbot} alt="chatbot" width={80} height={80} unoptimized className="object-cover rounded"/>
+          <Image src={chatbot} alt={t("Trợ lý Novely")} width={80} height={80} unoptimized className="object-cover rounded"/>
         </button>
       )}
     </aside>

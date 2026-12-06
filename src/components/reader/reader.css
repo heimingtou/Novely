@@ -188,7 +188,7 @@
 .reader-selection-panel textarea { background: var(--r-bg); }
 .reader-selection-panel > .reader-caption { margin: 8px 0 12px; }
 .reader-selection-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 12px; }
-.reader-progress-float { position: fixed; right: max(20px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); z-index: 18; width: 58px; height: 58px; border-radius: 50%; background: var(--r-surface); color: var(--r-accent); box-shadow: 0 3px 18px #0002; pointer-events: none; }
+.reader-progress-float { position: fixed; left: max(20px, env(safe-area-inset-left)); bottom: max(20px, env(safe-area-inset-bottom)); z-index: 18; width: 58px; height: 58px; border-radius: 50%; background: var(--r-surface); color: var(--r-accent); box-shadow: 0 3px 18px #0002; pointer-events: none; }
 .reader-progress-float svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
 .reader-progress-float circle { fill: none; stroke-width: 3; }
 .reader-progress-track { stroke: var(--r-border); }
@@ -235,7 +235,7 @@
   .reader-reactions .reader-button { font-size: 11px; padding-inline: 9px; }
   .reader-status { font-size: 10px; }
   .reader-comment-footer .reader-caption { font-size: 10px; }
-  .reader-progress-float { width: 52px; height: 52px; right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); }
+  .reader-progress-float { width: 52px; height: 52px; left: max(12px, env(safe-area-inset-left)); bottom: max(12px, env(safe-area-inset-bottom)); }
   .reader-clippings-dialog.reader-panel { border-radius: 14px 0 0 14px; }
 }
 @media (prefers-reduced-motion: reduce) {

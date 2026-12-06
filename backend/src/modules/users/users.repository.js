@@ -46,5 +46,9 @@ export function createUsersRepository({ getClient = getPrisma } = {}) {
     async isFollowing(followerId, followId) {
       return (await getClient()).follow.count({ where: { followerId, followId } });
     },
+    async forumPosts(userId) {
+      const rows = await (await getClient()).$queryRaw`SELECT public.novely_be07_user_posts(${userId}::integer, 20::integer) AS data`;
+      return rows[0]?.data ?? [];
+    },
   });
 }

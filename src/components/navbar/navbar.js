@@ -4,10 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BellIcon, ChevronDown, LogIn, LogOut, MessageCircle, PencilSparkles, SearchIcon, Settings, ShoppingCartPlus, TextSearch, UserPen } from "lucide-react";
+import { ChevronDown, LogIn, LogOut, PencilSparkles, SearchIcon, Settings, ShieldCheck, TextSearch, UserPen } from "lucide-react";
 import { LanguageSwitcher, useI18n } from "@/components/i18n/LocaleProvider";
 import { ThemeToggle } from "@/components/theme/SiteTheme";
 import { useSession } from "@/components/auth/SessionProvider";
+import NotificationBell from "./NotificationBell";
 import logoLight from "../../../public/logo.png";
 import logoDark from "../../../public/darklogo.png";
 import avatar from "../../../public/avarta.jpg";
@@ -79,7 +80,7 @@ export default function Navbar({ genres = [] }) {
             <TextSearch />
           </Link>
           <div className="max-md:hidden flex flex-row gap-[3rem] items-center ml-2 mr-2">
-            {/* <Link href="/novel/2" aria-label={t("thông báo")}><BellIcon /></Link> */}
+            <NotificationBell user={user} />
             {!login
               ? <Link href={authHref} className="btn_nav">{t("Đăng nhập")}</Link>:
               <Link href="/Writer" className="btn_nav flex flex-row" onClick={() => setOpen(false)}><PencilSparkles /><span>{t("writer")}</span></Link>
@@ -102,13 +103,18 @@ export default function Navbar({ genres = [] }) {
               {login && <>
                 <span className="text-sm">{user.username}</span>
                 <button type="button" className="btn-avt w-full cursor-pointer" onClick={() => { setOpen(false); router.push(`/users/${user.id}`); }}><UserPen /><span>{t("profile")}</span></button>
+                {user.role === "admin" && (
+                  <Link href="/admin" className="btn-avt w-full flex items-center" onClick={() => setOpen(false)}>
+                    <ShieldCheck /><span>{t("Quản trị")}</span>
+                  </Link>
+                )}
                 <hr className="w-full" />
                 <Link href="/Writer" className="btn-avt block md:hidden" onClick={() => setOpen(false)}><PencilSparkles /><span>{t("writer")}</span></Link>
-                {/* <div className="block md:hidden"><button type="button" className="btn-avt"><BellIcon /><span>{t("thông báo")}</span></button></div> */}
+                <NotificationBell user={user} mobile onNavigate={() => setOpen(false)} />
                 <hr className="w-full" />
               </>}
 
-              <button type="button" className="btn-avt"><Settings /><span>{t("setting")}</span></button>
+              <div className="flex items-center gap-2 text-xs font-semibold opacity-70 pt-1"><Settings size={16} /><span>{t("setting")}</span></div>
               <ThemeToggle />
               <LanguageSwitcher />
               <div className="block md:hidden">

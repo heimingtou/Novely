@@ -1,5 +1,26 @@
 # Migration chuyển tiếp BE02.4
 
+## Mở rộng Forum BE07 (chưa tự áp dụng lên cloud)
+
+`20261206_01_expand_forum.sql` mở rộng schema Forum trên PostgreSQL 17+ (bổ sung
+`slug`, `label`, `icon`, `sort_order` và seed 8 chủ đề chuẩn cho `forum_category`;
+bổ sung `novel_id`, `spoiler`, `view_count`, `edited_at` cho `forum_post`; bổ sung
+`spoiler`, `deleted_at` cho `forum_comment`; tạo bảng `forum_saved_post` bật RLS
+và thu hồi quyền mặc định). File chỉ chuẩn bị migration và cần chạy thủ công trong
+transaction đơn (`--single-transaction --set ON_ERROR_STOP=1`) sau khi được duyệt,
+cùng với `database/proposals/be07-forum-access.sql`.
+
+## Mở rộng BE06.7 (Thông báo) & BE08 (Phân tích & Quản trị) — chưa tự áp dụng lên cloud
+
+- `20261206_02_be06_notifications.sql` tạo bảng `public.notifications` bật RLS và thu hồi
+  toàn bộ quyền trực tiếp; đi kèm 3 RPC bảo mật trong
+  `database/proposals/be06-notifications-access.sql` (khôi phục bằng `be06-notifications-recovery.sql`).
+- `database/proposals/be08-admin-access.sql` định nghĩa 6 RPC `SECURITY DEFINER` kiểm tra
+  chặt `role = 'admin'` cho thống kê tổng quan, kiểm duyệt báo cáo/truyện và phân quyền
+  người dùng (khôi phục bằng `be08-admin-recovery.sql`).
+- Tất cả file SQL mới đều chỉ mang tính bổ sung (additive) và dùng chuẩn LF (`\n`). Chỉ áp dụng
+  thủ công trong transaction đơn trên môi trường đã được phê duyệt.
+
 ## Mô tả thể loại công khai
 
 `20261130_01_add_genre_description.sql` thêm cột `genres.description` nullable

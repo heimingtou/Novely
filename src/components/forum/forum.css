@@ -158,6 +158,12 @@
 .forum-dialog-heading h2 { font-size: 22px; letter-spacing: -.6px; margin-top: 5px; }
 .forum-dialog-heading > div { min-width: 0; }
 .forum-loading { padding: 36px; font-size: 13px; color: var(--f-muted); }
+.forum-pagination { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 18px 22px; border-top: 1px solid var(--f-line); font-size: 12px; color: var(--f-muted); }
+.forum-button.is-disabled { opacity: .45; cursor: not-allowed; pointer-events: none; }
+.forum-comment-buttons { display: flex; gap: 8px; }
+.forum-comment-meta-actions { display: flex; align-items: center; gap: 14px; margin-top: 4px; }
+.forum-comment-replies { margin-top: 12px; padding-left: 14px; border-left: 2px solid var(--f-line); }
+.forum-comment.is-reply { padding: 14px 0; }
 @media (max-width: 1180px) {
   .forum-layout { grid-template-columns: 210px minmax(0, 1fr); max-width: 970px; margin: auto; }
   .forum-discover { display: none; }

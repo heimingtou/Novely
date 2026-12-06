@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 import { useCallback, useEffect, useState } from "react";
 import { LogIn, MessageCircle, Send, Trash2, UserRound } from "lucide-react";
 import { useI18n } from "@/components/i18n/LocaleProvider";
@@ -45,7 +45,7 @@ function CommentForm({ chapterId, accountId, parentId = null, name, initial = ""
   }
   return <form className="reader-comment-form" onSubmit={submit}>
     <p className="reader-comment-account"><UserRound size={17} />{name}</p>
-    <textarea aria-label={t(editingId ? "Sửa bình luận" : parentId ? "Nội dung phản hồi" : "Nội dung bình luận")} rows={3} value={content} disabled={pending || uncertain} onChange={e => setContent(e.target.value)} />
+    <textarea name="chapterComment" aria-label={t(editingId ? "Sửa bình luận" : parentId ? "Nội dung phản hồi" : "Nội dung bình luận")} rows={3} value={content} disabled={pending || uncertain} onChange={e => setContent(e.target.value)} />
     <div className="reader-comment-footer"><span className="reader-caption">{[...content.trim()].length}/1500</span>
       <button type="submit" className="reader-button reader-button-primary" disabled={pending || uncertain}><Send size={17} />{t(editingId ? "Lưu bình luận" : parentId ? "Gửi phản hồi" : "Gửi bình luận")}</button>
       {onCancel && <button type="button" className="reader-button" onClick={onCancel}>{t("Hủy")}</button>}

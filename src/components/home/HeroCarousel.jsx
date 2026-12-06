@@ -46,6 +46,7 @@ export default function HeroCarousel({ slides, locale }) {
               alt={item.title}
               fill
               sizes="(max-width: 760px) 62vw, (max-width: 1100px) 34vw, 420px"
+              loading={index === 0 ? "eager" : "lazy"}
               fetchPriority={index === 0 ? "high" : "auto"}
             />
             </div>

@@ -478,8 +478,22 @@ export default function ProfileContent({ initialUser, isOwnProfile, signedIn = f
             <div className="space-y-4">
               {posts.length ? posts.map((post) => (
                 <article key={post.id} className="rounded-lg border border-gray-200 p-4 dark:border-gray-700">
-                  <p className="mb-2 font-semibold">{profile.name}</p>
-                  <p className="whitespace-pre-wrap text-sm leading-6">{post.content}</p>
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-semibold">{profile.name}</p>
+                    {post.category && (
+                      <span className="rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-medium text-[#D43D3D] dark:bg-red-950 dark:text-red-300">
+                        {post.category}
+                      </span>
+                    )}
+                  </div>
+                  {post.title && (
+                    <h3 className="mb-1.5 text-base font-bold">
+                      {post.href ? <Link href={post.href} className="hover:text-[#FF5454]">{post.title}</Link> : post.title}
+                    </h3>
+                  )}
+                  <p className="whitespace-pre-wrap text-sm leading-6 text-gray-700 dark:text-gray-300">
+                    {post.spoiler ? "Bài viết có chứa spoiler. Mở bài viết để xem chi tiết." : post.content}
+                  </p>
                   <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">{post.date}</p>
                 </article>
               )) : <p className="text-sm text-gray-500 dark:text-gray-400">Chưa có bài viết nào.</p>}
