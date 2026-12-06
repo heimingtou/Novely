@@ -13,7 +13,7 @@ const boundedText = (max, label = "Nội dung") => z.string()
 
 const bigintId = z.string()
   .regex(/^[1-9]\d*$/, "Mã định danh không hợp lệ.")
-  .refine((s) => s.length <= 19 && BigInt(s) <= 9223372036854775807n, "Mã định danh không hợp lệ.");
+  .refine((s) => /^[1-9]\d*$/.test(s) && s.length <= 19 && BigInt(s) <= 9223372036854775807n, "Mã định danh không hợp lệ.");
 
 const novelIdSchema = z.number().int().min(1).max(2147483647);
 const categorySlugSchema = z.string().trim().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "Chủ đề không hợp lệ.").max(64);

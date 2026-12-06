@@ -64,6 +64,12 @@ export function loadConfig(environment = process.env) {
     forumEnabled: (environment.DATABASE_PROFILE === "local-transition" && environment.LOCAL_FORUM_ACCESS === "approved-local")
       || environment.DATABASE_PROFILE === "supabase-forum-staging"
       || (production && environment.PRODUCTION_FORUM_ENABLED === "approved-production"),
+    notificationsEnabled: (environment.DATABASE_PROFILE === "local-transition" && environment.LOCAL_NOTIFICATIONS_ACCESS === "approved-local")
+      || environment.DATABASE_PROFILE === "supabase-notifications-staging"
+      || (production && environment.PRODUCTION_NOTIFICATIONS_ENABLED === "approved-production"),
+    adminEnabled: (environment.DATABASE_PROFILE === "local-transition" && environment.LOCAL_ADMIN_ACCESS === "approved-local")
+      || environment.DATABASE_PROFILE === "supabase-admin-staging"
+      || (production && environment.PRODUCTION_ADMIN_ENABLED === "approved-production"),
     databaseProfile: environment.DATABASE_PROFILE ?? "local", libraryPrivacy: production || ['supabase-library-staging','supabase-social-staging'].includes(environment.DATABASE_PROFILE)
       || (environment.DATABASE_PROFILE === "local-transition" && environment.LOCAL_LIBRARY_PRIVACY === "approved-local"),
     avatarStorage: Object.freeze({ mode: production ? PRODUCTION_PROFILE : undefined, projectRef: environment.SUPABASE_STORAGE_PROJECT_REF,
