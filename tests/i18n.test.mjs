@@ -52,6 +52,17 @@ test("nhãn thư viện có bản dịch và giữ nguyên giá trị động", 
   assert.equal(vi("Xem chi tiết"), "Xem chi tiết");
 });
 
+test("Điều khoản và chính sách bảo mật có bản dịch tiếng Anh", () => {
+  const en = createTranslator("en");
+
+  assert.equal(en("Điều khoản sử dụng Novely"), "Novely terms of use");
+  assert.equal(en("2. Quy tắc cộng đồng"), "2. Community rules");
+  assert.equal(en("Quay lại Đăng nhập / Đăng ký"), "Back to sign in / sign up");
+  assert.equal(en("Chính sách bảo mật Novely"), "Novely privacy policy");
+  assert.equal(en("1. Thông tin lưu trữ"), "1. Stored information");
+  assert.equal(en("Về Trang chủ"), "Back to home");
+});
+
 test("nhãn đăng nhập có bản dịch tiếng Anh và tiếng Việt", () => {
   const en = createTranslator("en");
   const vi = createTranslator("vi");

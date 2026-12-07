@@ -4,7 +4,7 @@ import { ApiError } from "@/server/http";
 import { SESSION_COOKIE } from "@/server/auth/token";
 
 // Server-only BFF transport. No retries: mutations may already have committed.
-export async function authUserRequest(path, { method = "GET", body, session = true, mirrorCookie = false, withMeta = false } = {}) {
+export async function authUserRequest(path, { method = "GET", body, session = true, mirrorCookie = false, withMeta = false, origin: explicitOrigin } = {}) {
   const base = process.env.NOVELY_BACKEND_URL;
   const production = process.env.NOVELY_INTEGRATION_PROFILE === 'production';
   let targetAllowed = false;
@@ -33,7 +33,7 @@ export async function authUserRequest(path, { method = "GET", body, session = tr
   }
   const requestHeaders = {};
   if (method !== "GET") {
-    const origin = (await headers()).get("origin");
+    const origin = explicitOrigin ?? (await headers()).get("origin");
     const allowed = (process.env.CORS_ORIGINS ?? "").split(",").map(s => s.trim());
     if (!origin || !allowed.includes(origin)) throw new ApiError(403, "ORIGIN_DENIED", "Origin không được phép truy cập API.");
     requestHeaders.Origin = origin;

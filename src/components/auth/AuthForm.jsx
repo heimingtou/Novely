@@ -11,7 +11,7 @@ import '@/app/auth/auth.css';
 
 // Form đăng nhập / đăng ký. Gửi tới Server Action; server kiểm tra lại toàn bộ dữ liệu,
 // tạo cookie phiên httpOnly rồi chuyển hướng về `next`.
-export default function AuthForm({ next = '/' }) {
+export default function AuthForm({ next = '/', initialError = '' }) {
   const { t } = useI18n();
   const [isLogin, setIsLogin] = useState(true);
   const [loginState, loginAction, loginPending] = useActionState(login, null);
@@ -30,7 +30,7 @@ export default function AuthForm({ next = '/' }) {
     rememberMe: false,
   });
 
-  const [clientError, setError] = useState('');
+  const [clientError, setError] = useState(initialError);
   const [errorSource, setErrorSource] = useState(null);
   const serverState = isLogin ? loginState : registerState;
   // Lỗi từ server chỉ hiển thị cho lần gửi gần nhất của đúng tab.
@@ -339,13 +339,9 @@ export default function AuthForm({ next = '/' }) {
 
         <div className="social-auth-grid">
           {/* Nút Google */}
-          <button
-            type="button"
+          <a
+            href={`/api/auth/google?next=${encodeURIComponent(next)}`}
             className="social-auth-btn"
-            onClick={() => {
-              setError('Đăng nhập bằng Google đang được phát triển. Vui lòng sử dụng Email hoặc tên đăng nhập.');
-              setErrorSource(null);
-            }}
           >
             <svg width="18" height="18" viewBox="0 0 24 24">
               <path
@@ -366,7 +362,7 @@ export default function AuthForm({ next = '/' }) {
               />
             </svg>
             <span>Google</span>
-          </button>
+          </a>
 
         </div>
 
