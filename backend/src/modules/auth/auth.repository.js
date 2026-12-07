@@ -12,6 +12,9 @@ export function createAuthRepository({ getClient = getPrisma } = {}) {
       const where = identifier.includes("@") ? { email: identifier.toLowerCase() } : { username: identifier };
       return (await getClient()).user.findUnique({ where, select: { ...sessionSelection, passwordHash: true } });
     },
+    async findByEmail(email) {
+      return (await getClient()).user.findUnique({ where: { email: email.toLowerCase() }, select: sessionSelection });
+    },
     async findSessionUser(userId) {
       return (await getClient()).user.findUnique({ where: { userId }, select: sessionSelection });
     },

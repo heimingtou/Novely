@@ -52,14 +52,29 @@ test("nhãn thư viện có bản dịch và giữ nguyên giá trị động", 
   assert.equal(vi("Xem chi tiết"), "Xem chi tiết");
 });
 
+test("Điều khoản và chính sách bảo mật có bản dịch tiếng Anh", () => {
+  const en = createTranslator("en");
+
+  assert.equal(en("Điều khoản sử dụng Novely"), "Novely terms of use");
+  assert.equal(en("2. Quy tắc cộng đồng"), "2. Community rules");
+  assert.equal(en("Quay lại Đăng nhập / Đăng ký"), "Back to sign in / sign up");
+  assert.equal(en("Chính sách bảo mật Novely"), "Novely privacy policy");
+  assert.equal(en("1. Thông tin lưu trữ"), "1. Stored information");
+  assert.equal(en("Về Trang chủ"), "Back to home");
+});
+
 test("nhãn đăng nhập có bản dịch tiếng Anh và tiếng Việt", () => {
   const en = createTranslator("en");
   const vi = createTranslator("vi");
 
   assert.equal(en("Chào mừng trở lại"), "Welcome back");
+  assert.equal(en("Email hoặc tên đăng nhập"), "Email or username");
   assert.equal(en("Quên mật khẩu?"), "Forgot password?");
   assert.equal(en("Ghi nhớ đăng nhập"), "Remember me");
   assert.equal(en("Đăng ký thành công! Vui lòng đăng nhập."), "Sign-up successful! Please sign in.");
+  assert.equal(en("Mật khẩu tối đa 72 byte UTF-8."), "Password must not exceed 72 UTF-8 bytes.");
+  assert.equal(en("Đăng nhập bằng Google đang được phát triển. Vui lòng sử dụng Email hoặc tên đăng nhập."), "Google sign-in is coming soon. Please use your email or username.");
+  assert.equal(en("Đăng nhập hoặc đăng ký | Novely"), "Sign in or sign up | Novely");
   assert.equal(vi("Quên mật khẩu?"), "Quên mật khẩu?");
   assert.equal(vi("Đăng nhập"), "Đăng nhập");
 });

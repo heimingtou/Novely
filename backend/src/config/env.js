@@ -60,6 +60,7 @@ export function loadConfig(environment = process.env) {
 
   // Auth validates this lazily so liveness remains independent of auth credentials.
   return Object.freeze({ nodeEnv, port, businessIngress, corsOrigins: Object.freeze([...new Set(corsOrigins)]), authSecret: environment.AUTH_SECRET,
+    googleClientId: environment.GOOGLE_CLIENT_ID?.trim() || undefined,
     socialEnabled: production || environment.DATABASE_PROFILE === 'supabase-social-staging' || (environment.DATABASE_PROFILE === 'local-transition' && environment.LOCAL_SOCIAL_ACCESS === 'approved-local'),
     forumEnabled: (environment.DATABASE_PROFILE === "local-transition" && environment.LOCAL_FORUM_ACCESS === "approved-local")
       || environment.DATABASE_PROFILE === "supabase-forum-staging"

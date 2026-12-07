@@ -21,6 +21,10 @@ export const registerSchema = z.object({
   message: "Mật khẩu xác nhận không khớp!", path: ["confirmPassword"],
 });
 
+export const googleLoginSchema = z.object({
+  idToken: z.string().trim().min(1, "Thiếu mã xác thực Google.").max(8192, "Mã xác thực Google không hợp lệ."),
+});
+
 export function parseInput(schema, input) {
   const result = schema.safeParse(input);
   if (!result.success) throw new ApiError(400, "VALIDATION_ERROR", result.error.issues[0]?.message ?? "Dữ liệu không hợp lệ.");

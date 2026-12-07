@@ -9,7 +9,7 @@ import { createSupabaseAvatarStorage } from "./modules/users/supabase-avatar-sto
 import { createSupabaseCoverStorage } from "./modules/novels/cover-storage.js";
 
 // Creating the app never opens a port or connects to a database.
-export function createApp({ config = loadConfig(), logger = console, getClient, readinessTimeoutMs, avatarStorage, coverStorage } = {}) {
+export function createApp({ config = loadConfig(), logger = console, getClient, readinessTimeoutMs, avatarStorage, coverStorage, google } = {}) {
   const app = express();
   configureJsonSerialization(app);
   app.disable("x-powered-by");
@@ -33,7 +33,7 @@ export function createApp({ config = loadConfig(), logger = console, getClient, 
   });
   const storage = avatarStorage ?? createSupabaseAvatarStorage(config.avatarStorage);
   const covers = coverStorage ?? createSupabaseCoverStorage(config.coverStorage);
-  app.use("/api/v1", createApiRouter({ getClient, readinessTimeoutMs, config, avatarStorage: storage, coverStorage:covers, logger }));
+  app.use("/api/v1", createApiRouter({ getClient, readinessTimeoutMs, config, avatarStorage: storage, coverStorage:covers, logger, google }));
   app.use(notFound);
   app.use(createErrorHandler(logger));
   return app;
