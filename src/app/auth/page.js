@@ -1,8 +1,12 @@
 import { redirect } from "next/navigation";
 import AuthForm from "@/components/auth/AuthForm";
 import { getCurrentUser } from "@/server/auth/dal";
+import { getServerI18n } from "@/lib/i18n/server";
 
-export const metadata = { title: "Đăng nhập | Novely" };
+export async function generateMetadata() {
+  const { t } = await getServerI18n();
+  return { title: t("Đăng nhập hoặc đăng ký | Novely") };
+}
 
 const safeNext = (value) => (typeof value === "string" && value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/auth") ? value : "/");
 

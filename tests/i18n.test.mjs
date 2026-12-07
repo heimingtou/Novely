@@ -57,9 +57,13 @@ test("nhãn đăng nhập có bản dịch tiếng Anh và tiếng Việt", () =
   const vi = createTranslator("vi");
 
   assert.equal(en("Chào mừng trở lại"), "Welcome back");
+  assert.equal(en("Email hoặc tên đăng nhập"), "Email or username");
   assert.equal(en("Quên mật khẩu?"), "Forgot password?");
   assert.equal(en("Ghi nhớ đăng nhập"), "Remember me");
   assert.equal(en("Đăng ký thành công! Vui lòng đăng nhập."), "Sign-up successful! Please sign in.");
+  assert.equal(en("Mật khẩu tối đa 72 byte UTF-8."), "Password must not exceed 72 UTF-8 bytes.");
+  assert.equal(en("Đăng nhập bằng Google đang được phát triển. Vui lòng sử dụng Email hoặc tên đăng nhập."), "Google sign-in is coming soon. Please use your email or username.");
+  assert.equal(en("Đăng nhập hoặc đăng ký | Novely"), "Sign in or sign up | Novely");
   assert.equal(vi("Quên mật khẩu?"), "Quên mật khẩu?");
   assert.equal(vi("Đăng nhập"), "Đăng nhập");
 });

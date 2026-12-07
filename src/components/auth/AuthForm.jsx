@@ -4,6 +4,7 @@ import { useActionState, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { login, register } from '@/app/auth/actions';
+import { useI18n } from '@/components/i18n/LocaleProvider';
 import logoLight from '../../../public/logo.png';
 import logoDark from '../../../public/darklogo.png';
 import '@/app/auth/auth.css';
@@ -11,6 +12,7 @@ import '@/app/auth/auth.css';
 // Form đăng nhập / đăng ký. Gửi tới Server Action; server kiểm tra lại toàn bộ dữ liệu,
 // tạo cookie phiên httpOnly rồi chuyển hướng về `next`.
 export default function AuthForm({ next = '/' }) {
+  const { t } = useI18n();
   const [isLogin, setIsLogin] = useState(true);
   const [loginState, loginAction, loginPending] = useActionState(login, null);
   const [registerState, registerAction, registerPending] = useActionState(register, null);
@@ -89,12 +91,12 @@ export default function AuthForm({ next = '/' }) {
             />
           </Link>
           <h1 className="auth-title">
-            {isLogin ? 'Chào mừng trở lại' : 'Tạo tài khoản mới'}
+            {t(isLogin ? 'Chào mừng trở lại' : 'Tạo tài khoản mới')}
           </h1>
           <p className="auth-subtitle">
             {isLogin
-              ? 'Đăng nhập để tiếp tục hành trình đọc và sáng tác tiểu thuyết.'
-              : 'Gia nhập cộng đồng tác giả và độc giả tại Novely.'}
+              ? t('Đăng nhập để tiếp tục hành trình đọc và sáng tác tiểu thuyết.')
+              : t('Gia nhập cộng đồng tác giả và độc giả tại Novely.')}
           </p>
         </div>
 
@@ -109,7 +111,7 @@ export default function AuthForm({ next = '/' }) {
               setErrorSource(isLogin ? registerState : loginState);
             }}
           >
-            Đăng nhập
+            {t('Đăng nhập')}
           </button>
           <button
             type="button"
@@ -120,7 +122,7 @@ export default function AuthForm({ next = '/' }) {
               setErrorSource(isLogin ? registerState : loginState);
             }}
           >
-            Đăng ký
+            {t('Đăng ký')}
           </button>
         </div>
 
@@ -128,7 +130,7 @@ export default function AuthForm({ next = '/' }) {
         {error && (
           <div className={`auth-alert ${error.includes('thành công') ? 'success' : 'error'}`}>
             <span className="alert-icon">{error.includes('thành công') ? '✓' : '⚠️'}</span>
-            <span className="alert-text">{error}</span>
+            <span className="alert-text">{t(error)}</span>
           </div>
         )}
 
@@ -138,7 +140,7 @@ export default function AuthForm({ next = '/' }) {
           {/* Tên đăng nhập / Bút danh (chỉ hiện khi Đăng ký) */}
           {!isLogin && (
             <div className="form-group">
-              <label htmlFor="username">Tên người dùng / Bút danh</label>
+              <label htmlFor="username">{t('Tên người dùng / Bút danh')}</label>
               <div className="input-wrapper">
                 <span className="input-icon">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -150,7 +152,7 @@ export default function AuthForm({ next = '/' }) {
                   type="text"
                   id="username"
                   name="username"
-                  placeholder="Nhập tên tài khoản hoặc bút danh"
+                  placeholder={t('Nhập tên tài khoản hoặc bút danh')}
                   value={formData.username}
                   onChange={handleChange}
                   required={!isLogin}
@@ -164,7 +166,7 @@ export default function AuthForm({ next = '/' }) {
 
           {/* Email (đăng ký) / Email hoặc tên đăng nhập (đăng nhập) */}
           <div className="form-group">
-            <label htmlFor={isLogin ? 'identifier' : 'email'}>{isLogin ? 'Email hoặc tên đăng nhập' : 'Địa chỉ Email'}</label>
+            <label htmlFor={isLogin ? 'identifier' : 'email'}>{t(isLogin ? 'Email hoặc tên đăng nhập' : 'Địa chỉ Email')}</label>
             <div className="input-wrapper">
               <span className="input-icon">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -201,10 +203,10 @@ export default function AuthForm({ next = '/' }) {
           {/* Mật khẩu */}
           <div className="form-group">
             <div className="form-group-header">
-              <label htmlFor="password">Mật khẩu</label>
+              <label htmlFor="password">{t('Mật khẩu')}</label>
               {isLogin && (
                 <Link href="/auth/forgot-password" className="forgot-password-link">
-                  Quên mật khẩu?
+                  {t('Quên mật khẩu?')}
                 </Link>
               )}
             </div>
@@ -219,7 +221,7 @@ export default function AuthForm({ next = '/' }) {
                 type={showPassword ? 'text' : 'password'}
                 id="password"
                 name="password"
-                placeholder="Tối thiểu 6 ký tự"
+                placeholder={t('Tối thiểu 6 ký tự')}
                 value={formData.password}
                 onChange={handleChange}
                 required
@@ -231,6 +233,7 @@ export default function AuthForm({ next = '/' }) {
                 className="toggle-password"
                 onClick={() => setShowPassword(!showPassword)}
                 tabIndex="-1"
+                aria-label={t(showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu')}
               >
                 {showPassword ? (
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -250,7 +253,7 @@ export default function AuthForm({ next = '/' }) {
           {/* Nhập lại mật khẩu (Đăng ký) */}
           {!isLogin && (
             <div className="form-group">
-              <label htmlFor="confirmPassword">Xác nhận mật khẩu</label>
+              <label htmlFor="confirmPassword">{t('Xác nhận mật khẩu')}</label>
               <div className="input-wrapper">
                 <span className="input-icon">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -261,7 +264,7 @@ export default function AuthForm({ next = '/' }) {
                   type={showConfirmPassword ? 'text' : 'password'}
                   id="confirmPassword"
                   name="confirmPassword"
-                  placeholder="Nhập lại mật khẩu vừa đặt"
+                  placeholder={t('Nhập lại mật khẩu vừa đặt')}
                   value={formData.confirmPassword}
                   onChange={handleChange}
                   required={!isLogin}
@@ -271,8 +274,19 @@ export default function AuthForm({ next = '/' }) {
                   className="toggle-password"
                   onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                   tabIndex="-1"
+                  aria-label={t(showConfirmPassword ? 'Ẩn mật khẩu xác nhận' : 'Hiện mật khẩu xác nhận')}
                 >
-                  {showConfirmPassword ? 'Ẩn' : 'Hiện'}
+                  {showConfirmPassword ? (
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                      <line x1="1" y1="1" x2="23" y2="23"></line>
+                    </svg>
+                  ) : (
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                      <circle cx="12" cy="12" r="3"></circle>
+                    </svg>
+                  )}
                 </button>
               </div>
             </div>
@@ -288,7 +302,7 @@ export default function AuthForm({ next = '/' }) {
                   checked={formData.rememberMe}
                   onChange={handleChange}
                 />
-                <span>Ghi nhớ đăng nhập</span>
+                <span>{t('Ghi nhớ đăng nhập')}</span>
               </label>
             ) : (
               <label className="checkbox-label">
@@ -300,7 +314,7 @@ export default function AuthForm({ next = '/' }) {
                   required
                 />
                 <span>
-                  Tôi đồng ý với <Link href="/terms">Điều khoản</Link> & <Link href="/privacy">Bảo mật</Link>
+                  {t('Tôi đồng ý với')} <Link href="/terms">{t('Điều khoản')}</Link> & <Link href="/privacy">{t('Bảo mật')}</Link>
                 </span>
               </label>
             )}
@@ -311,16 +325,16 @@ export default function AuthForm({ next = '/' }) {
             {loading ? (
               <span className="spinner"></span>
             ) : isLogin ? (
-              'Đăng nhập'
+              t('Đăng nhập')
             ) : (
-              'Đăng ký tài khoản'
+              t('Đăng ký tài khoản')
             )}
           </button>
         </form>
 
         {/* Đăng nhập bằng mạng xã hội */}
         <div className="auth-divider">
-          <span>Hoặc tiếp tục với</span>
+          <span>{t('Hoặc tiếp tục với')}</span>
         </div>
 
         <div className="social-auth-grid">
@@ -329,7 +343,7 @@ export default function AuthForm({ next = '/' }) {
             type="button"
             className="social-auth-btn"
             onClick={() => {
-              setError('Đăng nhập bằng Google/Facebook đang được phát triển. Vui lòng sử dụng Email hoặc tên đăng nhập.');
+              setError('Đăng nhập bằng Google đang được phát triển. Vui lòng sử dụng Email hoặc tên đăng nhập.');
               setErrorSource(null);
             }}
           >
@@ -354,27 +368,13 @@ export default function AuthForm({ next = '/' }) {
             <span>Google</span>
           </button>
 
-          {/* 2. ĐÃ ĐỔI GITHUB THÀNH FACEBOOK */}
-          <button
-            type="button"
-            className="social-auth-btn facebook-btn"
-            onClick={() => {
-              setError('Đăng nhập bằng Google/Facebook đang được phát triển. Vui lòng sử dụng Email hoặc tên đăng nhập.');
-              setErrorSource(null);
-            }}
-          >
-            <svg width="18" height="18" fill="#1877F2" viewBox="0 0 24 24">
-              <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
-            </svg>
-            <span>Facebook</span>
-          </button>
         </div>
 
         {/* Footer switch prompt */}
         <div className="auth-footer">
           {isLogin ? (
             <p>
-              Chưa có tài khoản?{' '}
+              {t('Chưa có tài khoản?')}{' '}
               <button
                 type="button"
                 className="link-button"
@@ -383,12 +383,12 @@ export default function AuthForm({ next = '/' }) {
                   setError('');
                 }}
               >
-                Đăng ký ngay
+                {t('Đăng ký ngay')}
               </button>
             </p>
           ) : (
             <p>
-              Đã có tài khoản?{' '}
+              {t('Đã có tài khoản?')}{' '}
               <button
                 type="button"
                 className="link-button"
@@ -397,7 +397,7 @@ export default function AuthForm({ next = '/' }) {
                   setError('');
                 }}
               >
-                Đăng nhập
+                {t('Đăng nhập')}
               </button>
             </p>
           )}
