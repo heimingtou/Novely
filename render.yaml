@@ -6,7 +6,7 @@ services:
     runtime: node
     plan: free
     region: singapore
-    branch: integration/backend-be01-be06
+    branch: main
     autoDeployTrigger: "off"
     buildCommand: npm ci --prefix backend --include=dev && npm run build --prefix backend && npm prune --prefix backend --omit=dev
     startCommand: npm start --prefix backend
