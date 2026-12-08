@@ -26,7 +26,7 @@ URL đọc: `/novels/demo/chapters/1` (các chương hiện có: 1, 2, 3).
 | Dark mode, Sepia, độ sáng | Ba nền Sáng/Giấy ấm/Tối; độ sáng chỉ tác động vùng nội dung |
 | Ẩn/hiện phần trăm đọc | Cài đặt đọc; phần trăm ước lượng theo đoạn và vị trí trong đoạn của chương hiện tại |
 | Reaction và bình luận theo chương | Cuối chương, chọn/bỏ cảm xúc; đăng nhập mô phỏng để bình luận, tự lấy tên tài khoản, không nhập tên riêng |
-| Text-to-Speech | Nghe từ đoạn hiện tại, tốc độ, tạm dừng/tiếp tục/dừng; hủy khi chuyển trang |
+| Text-to-Speech | Giọng nữ Hoài My đọc tiếng Việt qua `/api/tts` kèm fallback Google TTS & giọng thiết bị (tên hiển thị tự dịch theo ngôn ngữ giao diện); nghe từ đoạn hiện tại, đổi tốc độ khi đang nghe, tạm dừng/tiếp tục; hủy khi chuyển trang |
 | Highlight và ghi chú | Chọn chữ trong một đoạn; tô sáng hoặc nhập ghi chú; sửa/xóa trong sổ tay |
 
 ### My Clipping và công cụ đọc
