@@ -5,7 +5,6 @@ import './Tabs.css'
 const tabs = [
     { id: 'published', label: 'Đã đăng tải' },
     { id: 'all', label: 'Tất cả truyện' },
-    { id: 'series', label: 'Series' },
 ]
 
 export default function Tabs({ activeTab, onTabChange }) {

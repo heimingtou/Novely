@@ -28,7 +28,8 @@ export default function CardWriter({
 const { t } = useI18n();
 const router = useRouter();
 const [pending, startTransition] = useTransition();
-const novelHref = href || `/Writer/novels/${id}`;
+const managementHref = `/Writer/novels/${encodeURIComponent(id)}`;
+const publicHref = published && href ? href : "";
 const formattedDate = new Date(date).toLocaleDateString("vi-VN", {
     year: "numeric",
     month: "long",
@@ -59,8 +60,8 @@ function handleDeleteNovel() {
 }
 
 async function handleShare() {
-    if (!published) { setMessage(t("Truyện chưa xuất bản nên chưa thể chia sẻ.")); return; }
-    const url = new URL(novelHref, window.location.origin).toString();
+    if (!published || !publicHref) { setMessage(t("Truyện chưa xuất bản nên chưa thể chia sẻ.")); return; }
+    const url = new URL(publicHref, window.location.origin).toString();
     setMessage("");
 
     try {
@@ -89,7 +90,7 @@ return(
                 <Image src={img} width={100} height={140} unoptimized className="object-cover rounded" alt={title} />
             </div>
             <div className="title">
-                <h1><Link href={novelHref} className=" focus-visible:outline-2 focus-visible:outline-primary">{title}</Link></h1>
+                <h1><Link href={managementHref} className=" focus-visible:outline-2 focus-visible:outline-primary">{title}</Link></h1>
                 <p className="text-green-600">Số chương đã đăng: {current_chap}{!published && <span className="ml-2 text-amber-600">· Chưa xuất bản</span>}</p>
                 <p className="text-gray-500">Cập nhật lần cuối {formattedDate}</p>
                 <div className="flex flex-row gap-5">

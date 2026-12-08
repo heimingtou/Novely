@@ -149,9 +149,8 @@ export default function CreateNovelFlow({ genres, novel = null, chapter = null, 
             <label htmlFor="novel-cover">{t("Ảnh bìa")} <b aria-hidden="true" className="text-red-500">*</b></label>
             <p className="writer-create__hint">{t("Chọn ảnh PNG, JPG hoặc WebP, dung lượng tối đa 750 KB.")}</p>
             <div className="w-full h-14">
-              <input id="novel-cover" type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={handleCoverChange} />
-              <label htmlFor="novel-cover"
-    className="inline-flex items-center justify-center px-4 py-2 bg-primary text-white font-medium rounded-lg cursor-pointer hover:bg-primary-hover transition-all shadow-sm gap-2">
+              <input id="novel-cover" type="file" accept="image/png,image/jpeg,image/webp" className="writer-create__cover-input" onChange={handleCoverChange} />
+              <label htmlFor="novel-cover" className="writer-create__cover-upload">
                 <UploadCloudIcon/>
               </label>
             </div>
@@ -207,7 +206,7 @@ export default function CreateNovelFlow({ genres, novel = null, chapter = null, 
           {error && <p className="writer-create__error" role="alert">{error}</p>}
           {message && <p className="writer-create__success" role="status">{message}</p>}
           <div className="writer-create__actions">
-            <button className="writer-create__primary" type="submit" value="publish" disabled={pending}>
+            <button className="writer-create__primary " type="submit" value="publish" disabled={pending}>
               {pending ? t("Đang lưu…") : chapter ? t("Cập nhật chương") : t("Lưu chapter")}
             </button>
             <button className="writer-create__secondary" type="submit" value="draft" disabled={pending}>
