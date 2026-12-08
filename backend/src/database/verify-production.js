@@ -1,4 +1,4 @@
-import {verifyProductionWorkflows} from './verify-production-workflows.js';
+import {BE07_FORUM_FUNCTIONS,verifyProductionWorkflows} from './verify-production-workflows.js';
 import { productionFunctionEvidence } from './production-canonical.js';
 import { isApprovedProductionReview, productionApprovalBinding } from './production-approval.js';
 import { verifyProductionPlatformTrust } from './production-platform-trust.js';
@@ -59,9 +59,11 @@ export async function verifyProductionConnection(client, config, { plan = produc
     has_schema_privilege(current_user,oid,'CREATE') AS create FROM pg_namespace
     WHERE nspname !~ '^pg_' AND nspname<>'information_schema'`);
   if (schemas.some(s => typeof s.create!=='boolean' || typeof s.usage!=='boolean' || s.create || (s.usage && s.nspname !== "public")) || !schemas.some(s => s.nspname === "public" && s.usage)) fail();
+  const forumEnabled = config.forumEnabled === true;
+  const expectedTables = forumEnabled ? [...plan.transitionTables, "forum_saved_post"].sort() : plan.transitionTables;
   phase = "tables";
   const { rows: tables } = await client.query("SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename");
-  if (!isDeepStrictEqual(tables.map(t => t.tablename), plan.transitionTables)) fail();
+  if (!isDeepStrictEqual(tables.map(t => t.tablename), expectedTables)) fail();
   phase = "columns";
   const { rows: columns } = await client.query(`SELECT n.nspname AS schema,c.relname AS table,a.attname AS column,
     has_column_privilege(current_user,c.oid,a.attnum,'SELECT') AS "SELECT",
@@ -83,7 +85,7 @@ export async function verifyProductionConnection(client, config, { plan = produc
     FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname !~ '^pg_'
       AND n.nspname<>'information_schema' AND has_schema_privilege(current_user,n.oid,'USAGE') AND c.relkind IN ('r','p','v','m','f')`);
   if (rights.some(t => t.extra !== false || t.broad !== false || t.del !== (t.schema === "public" && plan.deleteTables.includes(t.table)))) fail();
-  if (!isDeepStrictEqual(rights.filter(t => t.schema === "public").map(t => t.table).sort(), plan.transitionTables)) fail();
+  if (!isDeepStrictEqual(rights.filter(t => t.schema === "public").map(t => t.table).sort(), expectedTables)) fail();
   phase = 'grant-options';
   const {rows:[delegation]}=await client.query(`WITH actor AS (SELECT oid FROM pg_roles WHERE rolname=current_user),
     grants AS (
@@ -105,8 +107,17 @@ export async function verifyProductionConnection(client, config, { plan = produc
     encode(sha256(convert_to(pg_get_functiondef(p.oid),'UTF8')),'hex') AS "definitionSha256",
     pg_get_functiondef(p.oid) AS definition
     FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.prokind='f' ORDER BY p.proname`);
-  const functionEvidence=fns.map(fn=>productionFunctionEvidence(fn,plan.reviewedPublicFunctions.find(expected=>expected.name===fn.name)));
+  const forumByName = new Map(BE07_FORUM_FUNCTIONS.map(fn => [fn.name, fn]));
+  const baselineFns = forumEnabled ? fns.filter(fn => !forumByName.has(fn.name)) : fns;
+  const functionEvidence=baselineFns.map(fn=>productionFunctionEvidence(fn,plan.reviewedPublicFunctions.find(expected=>expected.name===fn.name)));
   if (!isDeepStrictEqual(functionEvidence.map(e=>e.descriptor), plan.reviewedPublicFunctions)) fail();
+  if (forumEnabled) {
+    const forumFns = fns.filter(fn => forumByName.has(fn.name));
+    if (!isDeepStrictEqual(
+      forumFns.map(({ name, args, owner, securityDefiner, returnType }) => ({ name, args, owner, securityDefiner, returnType })),
+      BE07_FORUM_FUNCTIONS.map(({ name, args, owner, returnType }) => ({ name, args, owner, securityDefiner: true, returnType })),
+    )) fail();
+  }
   phase = "events";
   const { rows: events } = await client.query(`SELECT e.evtname AS name,e.evttags AS tags,e.evtevent AS event,
     n.nspname AS schema,e.evtenabled AS enabled,p.proname AS function,pg_get_userbyid(p.proowner) AS owner,
@@ -124,15 +135,33 @@ export async function verifyProductionConnection(client, config, { plan = produc
   if (!isDeepStrictEqual(policies, expected)) fail();
   phase = "schema-fingerprints";
   const { rows: [{ catalog }] } = await client.query(catalogSql);
-  for (const [key, expectedHash] of Object.entries(plan.schemaHashes)) {
-    if (createHash("sha256").update(JSON.stringify(catalog[key])).digest("hex") !== expectedHash) fail();
+  if (!forumEnabled) {
+    for (const [key, expectedHash] of Object.entries(plan.schemaHashes)) {
+      if (createHash("sha256").update(JSON.stringify(catalog[key])).digest("hex") !== expectedHash) fail();
+    }
+  } else {
+    if (!Array.isArray(catalog?.tables)
+      || !isDeepStrictEqual(catalog.tables.map(t => t.name).sort(), expectedTables)
+      || catalog.tables.find(t => t.name === "forum_saved_post")?.rls !== true) fail();
   }
   if (!isDeepStrictEqual(catalog.sequences.map(s => s.sequencename).sort(), plan.sequenceNames)) fail();
   phase = "workflow-acl";
-  await verifyProductionWorkflows(client,plan);
+  await verifyProductionWorkflows(client, plan, { forumEnabled });
   phase = "preserved-security";
   const { rows: [preserved] } = await client.query(readFileSync(new URL("../../scripts/sql/production-preserved-security.sql", import.meta.url), "utf8"));
-  if (preserved?.fingerprint !== plan.preservedSecuritySha256) fail();
+  if (!forumEnabled) {
+    if (preserved?.fingerprint !== plan.preservedSecuritySha256) fail();
+  } else {
+    const metadata = preserved?.metadata;
+    if (!metadata || typeof metadata !== "object" || !Array.isArray(metadata.acls) || !Array.isArray(metadata.functions)) fail();
+    const savedPostAcls = metadata.acls.filter(entry => entry.name === "public.forum_saved_post");
+    if (savedPostAcls.length === 0 || savedPostAcls.some(entry => entry.owner !== "postgres" || entry.grantee !== "postgres")) fail();
+    const forumMetadataFns = metadata.functions.filter(entry => /^(?:public\.)?novely_be07_/.test(entry.signature ?? ""));
+    const allowedForumSignatures = new Set(BE07_FORUM_FUNCTIONS.map(fn => fn.signature.replace(/^public\./, "")));
+    if (forumMetadataFns.length !== allowedForumSignatures.size
+      || new Set(forumMetadataFns.map(entry => entry.signature.replace(/^public\./, ""))).size !== allowedForumSignatures.size
+      || forumMetadataFns.some(entry => !allowedForumSignatures.has(entry.signature.replace(/^public\./, "")) || entry.owner !== "postgres" || entry.prosecdef !== true)) fail();
+  }
   phase='platform-trust';
   await verifyProductionPlatformTrust(client,plan.platformTrust);
   return {functionEvidence:functionEvidence.map(({descriptor,...evidence})=>({name:descriptor.name,...evidence}))};
