@@ -279,7 +279,120 @@ test("bookmark đồng bộ giữa hai tab cùng trình duyệt", async ({ page,
   await second.close();
 });
 
-test("nghe truyện có tạm dừng, tiếp tục và hủy khi chuyển chương", async ({ page }) => {
+function createSilentWavBuffer(durationSeconds = 0.8) {
+  const sampleRate = 8000;
+  const numSamples = Math.floor(sampleRate * durationSeconds);
+  const dataSize = numSamples * 2;
+  const buffer = Buffer.alloc(44 + dataSize);
+  buffer.write("RIFF", 0);
+  buffer.writeUInt32LE(36 + dataSize, 4);
+  buffer.write("WAVE", 8);
+  buffer.write("fmt ", 12);
+  buffer.writeUInt32LE(16, 16);
+  buffer.writeUInt16LE(1, 20);
+  buffer.writeUInt16LE(1, 22);
+  buffer.writeUInt32LE(sampleRate, 24);
+  buffer.writeUInt32LE(sampleRate * 2, 28);
+  buffer.writeUInt16LE(2, 32);
+  buffer.writeUInt16LE(16, 34);
+  buffer.write("data", 36);
+  buffer.writeUInt32LE(dataSize, 40);
+  return buffer;
+}
+
+test("nghe truyện mặc định bằng giọng nữ Việt AI, không còn giọng nam, đổi tốc độ và dừng khi chuyển chương", async ({ page }) => {
+  const requests = [];
+  const wav = createSilentWavBuffer(1.2);
+  await page.route("**/api/tts", async (route) => {
+    const payload = route.request().postDataJSON();
+    requests.push(payload);
+    await route.fulfill({
+      status: 200,
+      contentType: "audio/wav",
+      headers: { "X-TTS-Provider": "edge-neural" },
+      body: wav,
+    });
+  });
+
+  await openReader(page);
+  await page.locator(".reader-speech > summary").click();
+  await expect(page.getByLabel("Giọng đọc", { exact: true }).locator("option")).toHaveText([
+    "Hoài My (Nữ)",
+    "Giọng thiết bị",
+  ]);
+  await page.getByRole("button", { name: "Nghe từ đoạn hiện tại", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Tạm dừng", exact: true })).toBeVisible();
+  await expect(page.locator("[data-reader-paragraph]").first()).toHaveAttribute("data-speaking", "true");
+  expect(requests[0].voice).toBe("vi-VN-HoaiMyNeural");
+
+  await page.getByLabel("Tốc độ", { exact: true }).selectOption("1.5");
+  await expect(page.getByLabel("Tốc độ", { exact: true })).toBeEnabled();
+
+  await page.getByRole("button", { name: "Tạm dừng", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Tiếp tục nghe", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Tiếp tục nghe", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Tạm dừng", exact: true })).toBeVisible();
+
+  await page.getByRole("navigation", { name: "Điều hướng đầu chương" }).getByRole("link", { name: "Chương sau" }).click();
+  await expect(page).toHaveURL(/\/chapters\/2$/);
+  await expect(page.locator("[data-speaking=\"true\"]")).toHaveCount(0);
+});
+
+test("ở phiên bản tiếng Anh chỉ dịch tên giọng đọc sang tiếng Anh và vẫn phát tiếng Việt", async ({ page }) => {
+  const requests = [];
+  const wav = createSilentWavBuffer(1.2);
+  await page.route("**/api/tts", async (route) => {
+    const payload = route.request().postDataJSON();
+    requests.push(payload);
+    await route.fulfill({
+      status: 200,
+      contentType: "audio/wav",
+      headers: { "X-TTS-Provider": "edge-neural" },
+      body: wav,
+    });
+  });
+
+  await openReader(page);
+  await page.locator(".avatar > button").click();
+  await page.locator("#account-menu").getByRole("button", { name: "English", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+
+  await page.locator(".reader-speech > summary").click();
+  await expect(page.getByLabel("Voice", { exact: true }).locator("option")).toHaveText([
+    "Hoai My (Female)",
+    "Device voice",
+  ]);
+  await page.getByRole("button", { name: "Listen from here", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+  expect(requests[0].voice).toBe("vi-VN-HoaiMyNeural");
+});
+
+test("tự động chuyển sang giọng thiết bị khi API giọng Việt AI lỗi", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__readerSpeech = { spoken: [] };
+    window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+    Object.defineProperty(window, "speechSynthesis", { configurable: true, value: {
+      getVoices: () => [{ lang: "vi-VN", name: "Google tiếng Việt" }],
+      speak: (utterance) => { window.__readerSpeech.spoken.push(utterance.text); setTimeout(() => utterance.onstart?.(), 0); },
+      cancel: () => {},
+      pause: () => {},
+      resume: () => {},
+    } });
+  });
+  await page.route("**/api/tts", (route) => route.fulfill({
+    status: 502,
+    contentType: "application/json",
+    body: JSON.stringify({ error: "Upstream unavailable" }),
+  }));
+
+  await openReader(page);
+  await page.locator(".reader-speech > summary").click();
+  await page.getByRole("button", { name: "Nghe từ đoạn hiện tại", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => window.__readerSpeech.spoken.length)).toBeGreaterThan(0);
+  await expect(page.locator(".reader-speech [role=\"status\"]")).toContainText("đang chuyển sang giọng đọc thiết bị");
+});
+
+test("chọn giọng thiết bị có tạm dừng, tiếp tục và hủy khi chuyển chương", async ({ page }) => {
   // Giả lập API thiết bị; không cần loa hoặc giọng Việt cài trên máy chạy test.
   await page.addInitScript(() => {
     window.__readerSpeech = { canceled: 0, paused: false, current: null };
@@ -294,6 +407,7 @@ test("nghe truyện có tạm dừng, tiếp tục và hủy khi chuyển chươ
   });
   await openReader(page);
   await page.locator(".reader-speech > summary").click();
+  await page.getByLabel("Giọng đọc", { exact: true }).selectOption("browser");
   await page.getByRole("button", { name: "Nghe từ đoạn hiện tại", exact: true }).click();
   await page.getByRole("button", { name: "Tạm dừng", exact: true }).click();
   expect(await page.evaluate(() => window.__readerSpeech.paused)).toBe(true);
@@ -304,10 +418,12 @@ test("nghe truyện có tạm dừng, tiếp tục và hủy khi chuyển chươ
   await expect.poll(() => page.evaluate(() => window.__readerSpeech.canceled)).toBeGreaterThan(1);
 });
 
-test("trình duyệt thiếu Text-to-Speech vẫn đọc được văn bản", async ({ page }) => {
+test("trình duyệt thiếu speechSynthesis vẫn đọc văn bản và giữ giọng AI sẵn sàng", async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(window, "speechSynthesis", { configurable: true, value: undefined }));
   await openReader(page);
   await page.locator(".reader-speech > summary").click();
+  await expect(page.getByRole("button", { name: "Nghe từ đoạn hiện tại", exact: true })).toBeEnabled();
+  await page.getByLabel("Giọng đọc", { exact: true }).selectOption("browser");
   await expect(page.getByRole("button", { name: "Nghe từ đoạn hiện tại", exact: true })).toBeDisabled();
   await expect(page.locator("[data-reader-paragraph]")).toHaveCount(12);
 });

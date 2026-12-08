@@ -5,7 +5,7 @@ import Link from "next/link";
 import localFont from "next/font/local";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSiteTheme } from "@/components/theme/SiteTheme";
-import { ArrowLeft, Bookmark, BookmarkCheck, BookOpen, Check, Highlighter, Settings2, X } from "lucide-react";
+import { ArrowLeft, Bookmark, BookmarkCheck, BookOpen, Highlighter, Settings2, X } from "lucide-react";
 import { DEFAULT_SETTINGS, READER_FONTS, normalizeAnnotations, normalizeBookmarks, normalizePosition, normalizeSettings, readingPercent, textSegments } from "@/lib/reader-model.mjs";
 import { useReaderStorage, useCloudReading } from "./useReaderStorage";
 import { useSession } from "@/components/auth/SessionProvider";
@@ -74,6 +74,7 @@ function AccountReading({ novel, chapter, novelId, chapterId, chapterIds, accoun
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [clippingsOpen, setClippingsOpen] = useState(false);
   const [location, setLocation] = useState({ index: 0, percent: 0 });
+  const [speakingIndex, setSpeakingIndex] = useState(null);
   const [selection, setSelection] = useState(null);
   const [note, setNote] = useState("");
   const [notice, setNotice] = useState("");
@@ -312,13 +313,11 @@ function AccountReading({ novel, chapter, novelId, chapterId, chapterIds, accoun
         </header>
 
         <ChapterNavigation sticky novelId={novel.id} chapters={novel.chapters} currentChapter={chapter.number} previous={novel.chapters[chapterIndex - 1]} next={novel.chapters[chapterIndex + 1]} label={t("Điều hướng đầu chương")} />
-        <ReaderSpeech paragraphs={chapter.paragraphs} startIndex={location.index} onParagraph={onSpokenParagraph} />
-        <div className="reader-status"><span><Check size={14} /> {storageFailed ? t("Vị trí đang được giữ trong phiên này") : ready ? t("Tự lưu vị trí đọc trên trình duyệt") : t("Đang tải thiết lập đọc…")}</span></div>
-        <p className="reader-caption reader-selection-tip">{t("Chọn văn bản → Highlight để tự động lưu vào My Clipping. Dùng bookmark bên lề để giữ lại một đoạn.")}</p>
+        <ReaderSpeech paragraphs={chapter.paragraphs} startIndex={location.index} onParagraph={onSpokenParagraph} onSpeakingChange={setSpeakingIndex} />
 
         <article lang="vi" ref={articleRef} className="reader-prose" data-reader-chapter={chapterId} aria-label={t("Nội dung chương {0}", [chapter.number])} style={{ filter: `brightness(${settings.brightness}%)` }} onPointerUp={captureSelection} onKeyUp={captureSelection}>
           {chapter.paragraphs.map((paragraph, index) => <div key={paragraph.id} className="reader-paragraph-row">
-            <p id={`paragraph-${paragraph.id}`} data-reader-paragraph={paragraph.id} tabIndex={-1}>
+            <p id={`paragraph-${paragraph.id}`} data-reader-paragraph={paragraph.id} data-speaking={speakingIndex === index ? "true" : undefined} tabIndex={-1}>
               {textSegments(paragraph.text, annotations.filter((item) => item.paragraphId === paragraph.id)).map((segment, segmentIndex) => segment.annotation
                 ? <mark key={segment.annotation.id} title={segment.annotation.note || t("Highlight cá nhân")}>{segment.text}</mark>
                 : <span key={`text-${segmentIndex}`}>{segment.text}</span>)}
