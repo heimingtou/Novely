@@ -54,11 +54,11 @@
   color: var(--navbar-accent);
 }
 .site-navbar .btn_nav {
-  background: linear-gradient(135deg, var(--navbar-accent), var(--navbar-accent-hover));
+  background: var(--primary);
   color: #fff;
 }
 .site-navbar .btn_nav:hover {
-  background: linear-gradient(135deg, var(--navbar-accent-hover), var(--navbar-accent));
+  background: var(--primary-hover);
 }
 .site-navbar .btn_searchbar {
   border-color: var(--navbar-border);
@@ -69,11 +69,11 @@
   background: rgb(14 10 39 / 64%);
 }
 .site-navbar .btn_searchbar-action {
-  background: linear-gradient(135deg, var(--navbar-accent), var(--navbar-accent-hover));
+  background:var(--primary);
   color: #fff;
 }
 .site-navbar .btn_searchbar-link:hover .btn_searchbar-action {
-  box-shadow: 0 0 16px color-mix(in srgb, var(--navbar-accent) 60%, transparent);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--primary-hover) 60%, transparent);
 }
 .site-topbar {
   width: 100%;

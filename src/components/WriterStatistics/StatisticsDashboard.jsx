@@ -8,7 +8,7 @@ import { ArrowLeft } from 'lucide-react';
 const dashboardTabs = [
     { id: 'overview', label: 'Tổng quan' },
     { id: 'engagement', label: 'Mức độ tương tác' },
-    { id: 'audience', label: 'Đặc điểm độc giả' },
+    // { id: 'audience', label: 'Đặc điểm độc giả' },
 ]
 
 const formatNumber = (value) => new Intl.NumberFormat('vi-VN').format(value)
@@ -156,15 +156,15 @@ function PieChart({ title, segments }) {
             <h2>{title}</h2>
             <div className="statistics-pie-content">
                 <svg viewBox="0 0 200 200" role="img" aria-label={title}>
-                    {slices.map((slice) => (
-                        <path key={slice.label} d={slice.path} fill={slice.color}>
+                    {slices.map((slice, index) => (
+                        <path key={index} d={slice.path} fill={slice.color}>
                             <title>{`${slice.label}: ${slice.value}%`}</title>
                         </path>
                     ))}
                 </svg>
                 <ul className="statistics-legend">
-                    {slices.map((slice) => (
-                        <li key={slice.label}>
+                    {slices.map((slice, index) => (
+                        <li key={index}>
                             <span style={{ backgroundColor: slice.color }} aria-hidden="true" />
                             <span>{slice.label}</span>
                             <strong>{slice.value}%</strong>
@@ -251,12 +251,12 @@ export default function StatisticsDashboard({ statistics }) {
                     <BarChart title="Bình luận theo chương" chapters={statistics.chapterEngagement.chapters} values={statistics.chapterEngagement.comments} />
                 </div>
             )}
-            {activeTab === 'audience' && (
+            {/* {activeTab === 'audience' && (
                 <div className="statistics-chart-grid statistics-demographics">
                     <PieChart title="Độc giả theo độ tuổi" segments={statistics.demographics.age} />
                     <PieChart title="Độc giả theo giới tính" segments={statistics.demographics.gender} />
                 </div>
-            )}
+            )} */}
         </main>
     )
 }
