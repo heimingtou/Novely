@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {productionPlan,assertProductionPlan,verifyProductionConnection} from '../src/database/verify-production.js';
+import {BE07_FORUM_FUNCTIONS} from '../src/database/verify-production-workflows.js';
 import {parseDatabaseConfig} from '../src/config/database.js';
 import {platformFixture,platformReview,ownerReview} from './platform-trust.fixture.js';
 import {productionApprovalBinding} from '../src/database/production-approval.js';
@@ -243,5 +244,119 @@ test('Production workflow snapshot preserves every gate on all seven functions',
   for(const mutation of [rows=>rows.slice(0,6),rows=>rows.map(()=>rows[0])]){
     const f=fixture((stage,rows)=>stage==='workflow-snapshot'?mutation(rows):rows);
     await assert.rejects(()=>verifyProductionConnection(f.client,f.config,{plan:f.plan}),/workflow-acl/);
+  }
+});
+
+function forumFixture(change=(_stage,rows)=>rows){
+  const f=fixture((stage,rows)=>{
+    if(stage==='tables'){
+      const next=[...rows.map(r=>r.tablename),'forum_saved_post'].sort().map(tablename=>({tablename}));
+      return change(stage,next);
+    }
+    if(stage==='rights'){
+      return change(stage,[...rows,{schema:'public',table:'forum_saved_post',del:false,broad:false,extra:false}]);
+    }
+    if(stage==='functions'){
+      const forumRows=BE07_FORUM_FUNCTIONS.map(fn=>({
+        name:fn.name,args:fn.args,owner:fn.owner,securityDefiner:true,returnType:fn.returnType,
+        definitionSha256:digest(fn.signature),definition:`SYNTHETIC FORUM ${fn.name}`,
+      }));
+      return change(stage,[...rows,...forumRows].sort((a,b)=>a.name.localeCompare(b.name)));
+    }
+    if(stage==='catalog'){
+      const next=structuredClone(rows);
+      next[0].catalog.tables=[...next[0].catalog.tables.map(t=>({...t,rls:true})),{name:'forum_saved_post',rls:true}]
+        .sort((a,b)=>a.name.localeCompare(b.name));
+      return change(stage,next);
+    }
+    if(stage==='preserved'){
+      return change(stage,[{
+        fingerprint:rows[0].fingerprint,
+        metadata:{
+          acls:[{kind:'r',name:'public.forum_saved_post',owner:'postgres',grantee:'postgres',privilege_type:'SELECT',is_grantable:false}],
+          functions:BE07_FORUM_FUNCTIONS.map(fn=>({
+            signature:fn.signature.replace(/^public\./,''),
+            owner:fn.owner,
+            prosecdef:true,
+          })),
+        },
+      }]);
+    }
+    if(stage==='workflow-snapshot'){
+      const forumRows=BE07_FORUM_FUNCTIONS.map(fn=>({
+        signature:fn.signature,
+        owner:fn.owner,
+        definer:true,
+        type:fn.returnType,
+        hash:digest(fn.signature),
+        settings:[...fn.settings],
+        names:fn.names.length?[...fn.names]:null,
+        executable:true,
+        unexpected:false,
+        acl:[
+          {role:f.plan.target.role,privilege:'EXECUTE',grantable:false},
+          {role:'postgres',privilege:'EXECUTE',grantable:true},
+        ],
+      }));
+      return change(stage,[...rows,...forumRows]);
+    }
+    return change(stage,rows);
+  });
+  f.config={...f.config,forumEnabled:true};
+  return f;
+}
+
+test('parseDatabaseConfig enables forumEnabled only for explicit Production forum approval',()=>{
+  const target=productionPlan.target;
+  const ca=JSON.parse(readFileSync(new URL('./public-ca.fixture.json',import.meta.url))).pem;
+  const baseEnv={
+    DATABASE_PROFILE:productionPlan.mode,
+    SUPABASE_PROJECT_REF:target.projectRef,
+    SUPABASE_DB_ROLE:target.role,
+    SUPABASE_DB_HOST:target.host,
+    DATABASE_CA_FILE:resolve('synthetic-ca.pem'),
+    DATABASE_URL:`postgresql://${target.role}.${target.projectRef}:synthetic@${target.host}:5432/postgres?schema=public`,
+  };
+  assert.equal(parseDatabaseConfig({...baseEnv,PRODUCTION_FORUM_ENABLED:'approved-production'},{readCa:()=>ca}).forumEnabled,true);
+  for(const value of [undefined,'','true','approved']){
+    assert.equal(parseDatabaseConfig({...baseEnv,PRODUCTION_FORUM_ENABLED:value},{readCa:()=>ca}).forumEnabled,false);
+  }
+  const localCfg=parseDatabaseConfig({DATABASE_PROFILE:'local',DATABASE_URL:'postgresql://u:p@127.0.0.1:5432/novely_reconcile_test?schema=public',PRODUCTION_FORUM_ENABLED:'approved-production'});
+  assert.equal(localCfg.forumEnabled,false);
+});
+
+test('Production admission accepts verified BE07 Forum schema and 8 SECURITY DEFINER RPCs when forumEnabled is true',async()=>{
+  const f=forumFixture();
+  assertProductionPlan(f.plan);
+  await verifyProductionConnection(f.client,f.config,{plan:f.plan});
+  assert.ok(f.calls.includes('workflow-snapshot'));
+  assert.ok(f.calls.includes('preserved'));
+  assert.ok(f.calls.includes('trust'));
+  assert.ok(f.calls.length<=20);
+});
+
+test('Production admission with forumEnabled rejects BE07 Forum drift and keeps BE01-BE06 gates intact',async()=>{
+  const driftMutations=[
+    (stage,rows)=>stage==='tables'?rows.filter(r=>r.tablename!=='forum_saved_post'):rows,
+    (stage,rows)=>stage==='tables'?[...rows,{tablename:'z_unexpected_table'}]:rows,
+    (stage,rows)=>{if(stage==='catalog')rows[0].catalog.tables.find(t=>t.name==='forum_saved_post').rls=false;return rows;},
+    (stage,rows)=>{if(stage==='preserved')rows[0].metadata.acls.push({kind:'r',name:'public.forum_saved_post',owner:'postgres',grantee:'PUBLIC',privilege_type:'SELECT',is_grantable:false});return rows;},
+    (stage,rows)=>{if(stage==='preserved')rows[0].metadata.acls=[];return rows;},
+    (stage,rows)=>{if(stage==='preserved')rows[0].metadata.functions.push({signature:'novely_be07_rogue()',owner:'postgres',prosecdef:true});return rows;},
+    (stage,rows)=>{if(stage==='preserved')rows[0].metadata.functions[0].prosecdef=false;return rows;},
+    (stage,rows)=>stage==='functions'?rows.filter(r=>r.name!=='novely_be07_view'):rows,
+    (stage,rows)=>stage==='functions'?[...rows,{name:'novely_be07_rogue',args:'',owner:'postgres',securityDefiner:true,returnType:'jsonb',definitionSha256:digest('x'),definition:'x'}]:rows,
+    (stage,rows)=>{if(stage==='functions')rows.find(r=>r.name==='novely_be07_view').args='p_post_id text';return rows;},
+    (stage,rows)=>{if(stage==='workflow-snapshot')rows.find(r=>r.signature==='public.novely_be07_categories()').settings=['search_path=public'];return rows;},
+    (stage,rows)=>{if(stage==='workflow-snapshot')rows.find(r=>r.signature==='public.novely_be07_posts(text,bigint,text,integer,text,text,boolean,text,text,boolean,integer,integer)').acl.push({role:'PUBLIC',privilege:'EXECUTE',grantable:false});return rows;},
+    (stage,rows)=>stage==='workflow-snapshot'?rows.slice(0,14):rows,
+    (stage,rows)=>{if(stage==='identity')rows[0].role='postgres';return rows;},
+    (stage,rows)=>{if(stage==='columns')rows[0].refs=true;return rows;},
+    (stage,rows)=>stage==='policies'?[]:rows,
+    (stage,rows)=>{if(stage==='trust')rows[0].production_trust.schema.public_create=true;return rows;},
+  ];
+  for(const mutate of driftMutations){
+    const f=forumFixture(mutate);
+    await assert.rejects(()=>verifyProductionConnection(f.client,f.config,{plan:f.plan}),/admission rejected/);
   }
 });

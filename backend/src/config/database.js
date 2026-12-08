@@ -103,6 +103,7 @@ export function parseDatabaseConfig(environment = process.env, { readCa = (path)
     profile,
     client: profile === "local" ? "baseline" : "transition",
     schema: "public",
+    forumEnabled: production && environment.PRODUCTION_FORUM_ENABLED === "approved-production",
     expectedIdentity,
     pool: Object.freeze({
       connectionString: url.toString(),
