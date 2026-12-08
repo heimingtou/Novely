@@ -51,7 +51,7 @@ export default async function RootLayout({ children }) {
           <SessionProvider user={user}>
             <ThemeManager />
             <Navbar genres={genres} />
-            <main className="min-h-full flex flex-col mt-[5rem]">{children}
+            <main className="min-h-full flex flex-col mt-[6rem]">{children}
               <Chatbot/>
             </main>
             <SiteFooter />

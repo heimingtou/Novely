@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ChevronDown, LogIn, LogOut, PencilSparkles, SearchIcon, Settings, ShieldCheck, TextSearch, UserPen } from "lucide-react";
+import { BookOpenText, ChevronDown, LogIn, LogOut, PencilSparkles, SearchIcon, Settings, ShieldCheck, TextSearch, UserPen } from "lucide-react";
 import { LanguageSwitcher, useI18n } from "@/components/i18n/LocaleProvider";
 import { ThemeToggle } from "@/components/theme/SiteTheme";
 import { useSession } from "@/components/auth/SessionProvider";
@@ -38,8 +38,18 @@ export default function Navbar({ genres = [] }) {
   }, []);
 
   return (
-    <nav className="site-navbar flex flex-row items-center text-xl text-foreground bg-card border-b border-border justify-around gap-3.5 w-full fixed top-0 right-0 left-0 ">
-      <div className="imgContain w-26 md:w-36">
+    <nav className="site-navbar">
+      <div className="site-topbar">
+        <div className="site-topbar__inner">
+          <p className="site-topbar__message">
+            <BookOpenText size={15} aria-hidden="true" />
+            <span>{t("Nơi khởi nguồn của những câu chuyện")}</span>
+          </p>
+          <p className="site-topbar__features">{t("Đọc truyện · Sáng tác · Kết nối cộng đồng")}</p>
+        </div>
+      </div>
+      <div className="site-navbar__main">
+        <div className="imgContain w-26 md:w-36">
         <Link href="/">
           <Image src={logoLight} alt="logo" className="block dark:hidden" />
           <Image src={logoDark} alt="logo" className="hidden dark:block" />
@@ -127,6 +137,8 @@ export default function Navbar({ genres = [] }) {
           </div>
         </div>
       </div>
+      </div>
+
     </nav>
   );
 }

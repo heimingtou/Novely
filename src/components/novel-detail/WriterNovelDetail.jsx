@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { useI18n } from "@/components/i18n/LocaleProvider";
 import { deleteChapterAction, saveNovelAction } from "@/app/Writer/actions";
+import { AdIcon, PenLineIcon, PlusIcon } from "lucide-react";
 
 const MAX_COVER_BYTES = 750 * 1024;
 const draftFrom = (novel) => ({ title: novel.title, genreIds: novel.genreIds, description: novel.description, status: novel.status });
@@ -41,6 +42,10 @@ export default function WriterNovelDetail({ novel, genres }) {
 
   function handleSaveNovel(event) {
     event.preventDefault();
+    saveNovel();
+  }
+
+  function saveNovel() {
     setError("");
     setMessage("");
     const data = new FormData();
@@ -54,9 +59,15 @@ export default function WriterNovelDetail({ novel, genres }) {
       const result = await saveNovelAction(null, data);
       if (result?.error) { setError(t(result.error)); return; }
       setMessage(t(result.message));
+      if (cover.preview) URL.revokeObjectURL(cover.preview);
       setCover({ file: null, preview: "" });
       router.refresh();
     });
+  }
+
+  function handleSaveCover() {
+    if (!cover.file) return;
+    saveNovel();
   }
 
   function handleDeleteChapter(chapter) {
@@ -84,6 +95,31 @@ export default function WriterNovelDetail({ novel, genres }) {
                 height={360}
                 unoptimized
               />
+            <div className="mt-3 flex flex-wrap gap-2">
+              <label
+                htmlFor="writer-cover-edit"
+                className="cursor-pointer flex flex-row gap-3 items-center rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-secondary-bg"
+              > <PenLineIcon/>
+                {t("Chỉnh sửa ảnh")}
+              </label>
+              <input
+                id="writer-cover-edit"
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                className="hidden"
+                onChange={handleCoverChange}
+              />
+              {cover.file && (
+                <button
+                  type="button"
+                  className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60"
+                  disabled={pending}
+                  onClick={handleSaveCover}
+                >
+                  {pending ? t("Đang lưu…") : t("Lưu ảnh")}
+                </button>
+              )}
+            </div>
             <h1>{novel.title}</h1>
             <p className="my-2 text-sm text-muted">
               {novel.published
@@ -92,7 +128,7 @@ export default function WriterNovelDetail({ novel, genres }) {
             </p>
             <div className="content_gen flex flex-row flex-wrap gap-4">
               {draft.genreIds.map((id)=>(
-                <div key={id} className=" w-fit p-3 border-1 rounded-s-lg">
+                <div key={id} className=" w-fit p-2 border-1 rounded-[10px] bg-secondary-foreground text-input-bg font-bold">
                   <span >{t(genreName(id))}</span>
                 </div>
               ))}
@@ -136,12 +172,12 @@ export default function WriterNovelDetail({ novel, genres }) {
             <Link
               className="inline-flex items-center rounded-xl bg-primary px-5 py-3 font-semibold text-white hover:opacity-90"
               href={`/Writer/new?novelId=${novel.id}`}
-            >
+            > <PlusIcon/>
               {t("Thêm chương")}
             </Link>
           </div>
 
-          <div className="rounded-[0.5rem] border border-border bg-card p-6">
+          <div className="rounded-[0.5rem] h-fit border border-border bg-card p-4">
             {novel.chapters.length ? (
             <ul className="divide-y divide-border">
               {novel.chapters.map((chapter) => (
