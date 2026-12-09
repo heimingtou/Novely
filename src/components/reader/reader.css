@@ -35,7 +35,7 @@
 .novely-reader a { text-decoration: none; }
 .novely-reader h2 { font-size: 19px; font-weight: 650; letter-spacing: -.3px; }
 .reader-toolbar {
-  position: sticky; top: 4.5rem; z-index: 20; min-height: 68px;
+  position: sticky; top: 6.5rem; z-index: 20; min-height: 68px;
   display: flex; align-items: center; justify-content: space-between; gap: 16px;
   padding: 12px 24px;
   padding-left: max(24px, env(safe-area-inset-left));
@@ -88,7 +88,7 @@
 .reader-chapter-options a[aria-current="page"] { font-weight: 700; }
 .reader-chapter-nav { padding: 14px 0; border-block: 1px solid var(--r-border); }
 .reader-chapter-nav[data-sticky="true"] {
-  position: sticky; top: 9rem; z-index: 19; background: var(--r-bg);
+  position: sticky; top: 10.5rem; z-index: 19; background: var(--r-bg);
   /* Extend the backing across the margins so paragraph bookmarks stay behind it. */
   box-shadow: 0 0 0 100vmax var(--r-bg); clip-path: inset(0 -100vmax);
 }
